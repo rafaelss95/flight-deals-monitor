@@ -1,0 +1,99 @@
+name: Repair scraper
+
+on:
+  workflow_dispatch:
+    inputs:
+      scraper:
+        description: Broken scraper
+        required: true
+        type: choice
+        options:
+          - google-flights
+          - skyscanner
+          - latam
+          - gol
+          - azul
+      incident_id:
+        description: Incident id under data/incidents
+        required: false
+        type: string
+      detail:
+        description: Error summary
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  abrir-pedido:
+    name: Open a request for a coding agent
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create or update the issue
+        uses: actions/github-script@v7
+        env:
+          SCRAPER: ${{ inputs.scraper }}
+          DETAIL: ${{ inputs.detail }}
+          INCIDENT_ID: ${{ inputs.incident_id }}
+        with:
+          script: |
+            const scraper = process.env.SCRAPER;
+            const title = `[scraper-broken] ${scraper}`;
+            const detail = (process.env.DETAIL || "").trim() || "(dispatched manually)";
+            const incident = (process.env.INCIDENT_ID || "").trim() || "(no id)";
+            const body = [
+              `Fix request for scraper \`${scraper}\`.`,
+              "",
+              `- Incident: \`${incident}\``,
+              `- Detail: ${detail}`,
+              "",
+              "A coding agent can open a pull request. Rafael reviews and approves it.",
+              "Do not auto-merge.",
+              "",
+              "```bash",
+              `npm run smoke -- ${scraper}`,
+              "```",
+              "",
+              `Code: \`src/scrapers/${scraper}/\`. Only record a price the page actually shows.`,
+              "If the status is `blocked` (403, captcha, Access Denied), check the VPS IP before changing a selector.",
+            ].join("\n");
+
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              labels: "scraper-broken",
+              per_page: 50,
+            });
+            const found = existing.data.find((issue) => issue.title === title);
+            if (found) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: found.number,
+                body,
+              });
+              core.notice(`Comment on issue #${found.number}. Nothing was merged.`);
+              return;
+            }
+            let created;
+            try {
+              created = await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ["scraper-broken"],
+              });
+            } catch (error) {
+              core.warning(`Label scraper-broken is unavailable (${error.message}). Opening the issue without a label.`);
+              created = await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+              });
+            }
+            core.notice(`Issue #${created.data.number} opened. Nothing was merged.`);

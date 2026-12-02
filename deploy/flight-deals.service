@@ -1,0 +1,17 @@
+[Unit]
+Description=Flight deal monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/flight-deals-monitor
+EnvironmentFile=/opt/flight-deals-monitor/.env
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning dist/main.js
+Restart=on-failure
+RestartSec=15
+# Chromium needs a roomy /dev/shm. If the service dies because the browser runs out of memory, raise DefaultLimitNOFILE.
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

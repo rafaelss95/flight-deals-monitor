@@ -1,0 +1,10 @@
+node_modules
+dist
+data
+.git
+.env
+tmp-*.mjs
+*.md
+docs
+deploy
+.github

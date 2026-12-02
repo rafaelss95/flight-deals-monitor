@@ -1,0 +1,49 @@
+{
+  "currency": "BRL",
+  "locale": "pt-BR",
+  "cabin": "economy",
+  "adults": 1,
+  "deal": {
+    "percentBelowAverage": 0.3,
+    "minSamples": 8,
+    "minHistorySpanDays": 7,
+    "historyWindowDays": 180,
+    "absurdMinCents": 2000,
+    "absurdMaxCents": 8000000,
+    "realertDropRatio": 0.05,
+    "minRealertMinutes": 180,
+    "maxAlertsPerRun": 5,
+    "volatilityThreshold": 0.15
+  },
+  "schedule": {
+    "normalIntervalMinutes": 60,
+    "hotIntervalMinutes": 15,
+    "hotDurationHours": 48,
+    "jitterRatio": 0.25,
+    "minDelayMs": 20000,
+    "maxDelayMs": 45000,
+    "backoffBaseMs": 60000,
+    "backoffMaxMs": 900000,
+    "failureThreshold": 3,
+    "dateHorizonDays": 365,
+    "dateStrideDays": 7,
+    "calendarStrideDays": 45,
+    "timeZone": "America/Sao_Paulo"
+  },
+  "browser": {
+    "headless": true,
+    "navigationTimeoutMs": 45000
+  },
+  "scrapers": {
+    "google-flights": { "enabled": true },
+    "skyscanner": { "enabled": true },
+    "latam": { "enabled": true },
+    "gol": { "enabled": true },
+    "azul": { "enabled": true }
+  },
+  "smoke": {
+    "origin": "GRU",
+    "destination": "REC",
+    "daysAhead": 90
+  }
+}

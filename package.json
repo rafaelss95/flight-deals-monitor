@@ -1,0 +1,47 @@
+{
+  "name": "flight-deals-monitor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted flight deal monitor. Reads the price the sites show; does not use a paid flight API.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13 <23"
+  },
+  "scripts": {
+    "prepare": "simple-git-hooks",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "oxlint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "start": "node --disable-warning=ExperimentalWarning dist/main.js",
+    "dev": "node --disable-warning=ExperimentalWarning --import tsx src/main.ts",
+    "smoke": "node --disable-warning=ExperimentalWarning --import tsx src/cli.ts smoke",
+    "once": "node --disable-warning=ExperimentalWarning --import tsx src/cli.ts once",
+    "health": "node --disable-warning=ExperimentalWarning --import tsx src/cli.ts health"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@types/node": "^22.19.3",
+    "lint-staged": "^17.6.3",
+    "oxlint": "^1.96.0",
+    "prettier": "^3.10.1",
+    "simple-git-hooks": "^2.14.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "playwright": "^1.57.0"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npx lint-staged",
+    "commit-msg": "npx commitlint --edit $1"
+  },
+  "lint-staged": {
+    "*.{js,mjs,cjs,ts,json,md,yml,yaml}": "prettier --write",
+    "*.{js,mjs,cjs,ts}": "oxlint"
+  }
+}
