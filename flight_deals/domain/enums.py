@@ -6,6 +6,22 @@ from enum import StrEnum
 from typing import assert_never
 
 
+class BotCommand(StrEnum):
+    """Commands the Telegram chat accepts."""
+
+    ANYWHERE = "anywhere"
+    DATES = "dates"
+    DESTINATIONS = "destinations"
+    HELP = "help"
+    MONTHS = "months"
+    ORIGINS = "origins"
+    SETTINGS = "settings"
+    SOURCE = "source"
+    SOURCES = "sources"
+    START = "start"
+    TRIP = "trip"
+
+
 class Cabin(StrEnum):
     """Cabin this version searches."""
 
@@ -101,6 +117,20 @@ class SmokeScope(StrEnum):
     ALL = "all"
 
 
+class Switch(StrEnum):
+    """On or off for a chat setting."""
+
+    OFF = "off"
+    ON = "on"
+
+
+class TripKind(StrEnum):
+    """Whether a saved watch is one way or round trip."""
+
+    ONE_WAY = "one-way"
+    ROUND_TRIP = "round-trip"
+
+
 class Source(StrEnum):
     """Sites the monitor can open."""
 
@@ -113,6 +143,14 @@ class Source(StrEnum):
     LUFTHANSA = "lufthansa"
     SKYSCANNER = "skyscanner"
     TAP = "tap"
+
+
+def parse_bot_command(value: str) -> BotCommand | None:
+    """Return the chat command named by ``value``, or ``None``."""
+    for command in BotCommand:
+        if value == command:
+            return command
+    return None
 
 
 def parse_command_flag(value: str) -> CommandFlag | None:
@@ -139,6 +177,28 @@ def parse_command(value: str | None) -> Command | None:
             return Command.ONCE
         case Command.SMOKE:
             return Command.SMOKE
+        case _:
+            return None
+
+
+def parse_switch(value: str) -> Switch | None:
+    """Return ``on`` or ``off``, or ``None`` when ``value`` is neither."""
+    match value:
+        case Switch.OFF:
+            return Switch.OFF
+        case Switch.ON:
+            return Switch.ON
+        case _:
+            return None
+
+
+def parse_trip(value: str) -> TripKind | None:
+    """Return the trip kind named by ``value``, or ``None``."""
+    match value:
+        case TripKind.ONE_WAY:
+            return TripKind.ONE_WAY
+        case TripKind.ROUND_TRIP:
+            return TripKind.ROUND_TRIP
         case _:
             return None
 

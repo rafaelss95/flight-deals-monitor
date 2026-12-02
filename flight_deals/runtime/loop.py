@@ -9,14 +9,21 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from flight_deals.alerts.notifier import TelegramNotifier
+from flight_deals.alerts.updates import drain_commands
 from flight_deals.browser.pool import BrowserPool
-from flight_deals.configuration.airports import Airport
+from flight_deals.configuration.airports import Airport, resolve_airport
 from flight_deals.configuration.countries import country_profile
 from flight_deals.configuration.settings import RouteConfiguration, Settings
+from flight_deals.configuration.watch import (
+    WatchPreferences,
+    advance_focus,
+    choose_focus,
+    default_watch,
+)
 from flight_deals.database.repository import BackoffRow, HeatRow, ObservationRepository, ProgressRow
 from flight_deals.deals.detect import coefficient_of_variation
 from flight_deals.deals.detector import DealDetector
-from flight_deals.domain.dates import add_days, as_utc_text, iso_date_in_time_zone, next_focus_date
+from flight_deals.domain.dates import add_days, as_utc_text, iso_date_in_time_zone
 from flight_deals.domain.enums import (
     Cabin,
     Currency,
@@ -61,11 +68,13 @@ class Monitor:
 def run_monitor(monitor: Monitor, is_stopped: Callable[[], bool]) -> None:
     """Search until ``is_stopped`` returns true."""
     last_source: str | None = None
+    preferences = _preferences(monitor)
+    active = _active_scrapers(monitor, preferences)
     log_event(
         LogLevel.INFO,
         "Monitor started.",
-        routes=len(_pairs(monitor)),
-        scrapers=",".join(scraper.source.value for scraper in monitor.scrapers),
+        routes=len(_pairs(preferences)),
+        scrapers=",".join(scraper.source.value for scraper in active),
     )
     while not is_stopped():
         last_source = run_cycle(monitor, last_source, is_stopped)
@@ -76,17 +85,29 @@ def run_cycle(
 ) -> str | None:
     """Run at most one search, then sleep."""
     moment = datetime.now(UTC)
-    candidates = _candidates(monitor, moment)
+    preferences = drain_commands(
+        monitor.notifier.telegram_config,
+        monitor.repository,
+        _preferences(monitor),
+    )
+    candidates = _candidates(monitor, preferences, moment)
     blocked = {
         scraper.source.value: monitor.repository.get_backoff(scraper.source.value).next_allowed_at
-        for scraper in monitor.scrapers
+        for scraper in _active_scrapers(monitor, preferences)
     }
     picked = pick_next_search(candidates, moment, last_source, blocked)
     if picked is None:
         _sleep(wait_milliseconds(candidates, blocked, moment) / 1000, is_stopped)
         return last_source
-    scraper = next(item for item in monitor.scrapers if item.source.value == picked.scraper_id)
-    request = _request(monitor.settings, picked, moment)
+    scraper = next(
+        item
+        for item in _active_scrapers(monitor, preferences)
+        if item.source.value == picked.scraper_id
+    )
+    request = _request(monitor.settings, preferences, picked, moment)
+    if request is None:
+        _sleep(_delay_seconds(monitor.settings), is_stopped)
+        return last_source
     log_event(
         LogLevel.INFO, f"Searching {scraper.display_name} {request.origin}", date=request.focus_date
     )
@@ -106,7 +127,7 @@ def run_cycle(
     finished = datetime.now(UTC)
     monitor.health.record(scraper, result, finished)
     _remember_heat(monitor, request, finished, found_deal=summary.deals > 0)
-    _remember_progress(monitor, scraper, request, summary.outcome, finished)
+    _remember_progress(monitor, preferences, scraper, request, summary.outcome, finished)
     _remember_backoff(monitor, scraper.source, summary.outcome, finished)
     _sleep(_delay_seconds(monitor.settings), is_stopped)
     return scraper.source.value
@@ -126,20 +147,48 @@ def _search(monitor: Monitor, scraper: Scraper, request: SearchRequest) -> Scrap
     )
 
 
-def _pairs(monitor: Monitor) -> list[tuple[Airport, Airport]]:
-    return build_route_pairs(monitor.routes.origins, monitor.routes.destinations_of_interest)
+def _preferences(monitor: Monitor) -> WatchPreferences:
+    return monitor.repository.load_watch(default_watch(monitor.routes, monitor.settings))
 
 
-def _candidates(monitor: Monitor, moment: datetime) -> list[DueCandidate]:
+def _active_scrapers(monitor: Monitor, preferences: WatchPreferences) -> tuple[Scraper, ...]:
+    return tuple(
+        scraper
+        for scraper in monitor.scrapers
+        if scraper.source.value in preferences.enabled_sources
+    )
+
+
+def _pairs(preferences: WatchPreferences) -> list[tuple[Airport, Airport]]:
+    origins = tuple(resolve_airport(code) for code in preferences.origins)
+    destinations = tuple(resolve_airport(code) for code in preferences.destinations)
+    return build_route_pairs(origins, destinations)
+
+
+def _candidates(
+    monitor: Monitor,
+    preferences: WatchPreferences,
+    moment: datetime,
+) -> list[DueCandidate]:
     candidates: list[DueCandidate] = []
     now_text = as_utc_text(moment)
-    for scraper in monitor.scrapers:
-        for origin, destination in _pairs(monitor):
+    window_start, window_end = _window(monitor.settings, moment)
+    for scraper in _active_scrapers(monitor, preferences):
+        for origin, destination in _pairs(preferences):
             progress = monitor.repository.get_progress(
                 scraper.source.value, origin.code, destination.code
             )
             heat = monitor.repository.get_heat(origin.code, destination.code)
             hot = heat is not None and heat.hot_until is not None and heat.hot_until > now_text
+            focus = choose_focus(
+                None if progress is None else progress.focus_date,
+                window_start,
+                window_end,
+                preferences.dates,
+                preferences.months,
+            )
+            if focus is None:
+                continue
             candidates.append(
                 DueCandidate(
                     destination=destination.code,
@@ -150,34 +199,52 @@ def _candidates(monitor: Monitor, moment: datetime) -> list[DueCandidate]:
                     scraper_id=scraper.source.value,
                 ),
             )
-        if not scraper.covers_anywhere or not monitor.routes.search_anywhere:
+        if not scraper.covers_anywhere or not preferences.anywhere:
             continue
-        for origin in monitor.routes.origins:
+        for origin_code in preferences.origins:
             progress = monitor.repository.get_progress(
                 scraper.source.value,
-                origin.code,
+                origin_code,
                 DestinationKind.ANYWHERE.value,
             )
+            focus = choose_focus(
+                None if progress is None else progress.focus_date,
+                window_start,
+                window_end,
+                preferences.dates,
+                preferences.months,
+            )
+            if focus is None:
+                continue
             candidates.append(
                 DueCandidate(
                     destination=DestinationKind.ANYWHERE.value,
                     focus_date=None if progress is None else progress.focus_date,
                     hot=False,
                     next_due_at=None if progress is None else progress.next_due_at,
-                    origin=origin.code,
+                    origin=origin_code,
                     scraper_id=scraper.source.value,
                 ),
             )
     return candidates
 
 
-def _request(settings: Settings, candidate: DueCandidate, moment: datetime) -> SearchRequest:
-    today = iso_date_in_time_zone(moment, settings.schedule.time_zone)
-    window_start = add_days(today, 1)
-    window_end = add_days(today, settings.schedule.date_horizon_days)
-    focus = candidate.focus_date
-    if focus is None or focus < window_start or focus > window_end:
-        focus = window_start
+def _request(
+    settings: Settings,
+    preferences: WatchPreferences,
+    candidate: DueCandidate,
+    moment: datetime,
+) -> SearchRequest | None:
+    window_start, window_end = _window(settings, moment)
+    focus = choose_focus(
+        candidate.focus_date,
+        window_start,
+        window_end,
+        preferences.dates,
+        preferences.months,
+    )
+    if focus is None:
+        return None
     destination = (
         None if candidate.destination == DestinationKind.ANYWHERE else candidate.destination
     )
@@ -203,8 +270,14 @@ def _locale(settings: Settings) -> str:
     return country_profile(settings.country).language_tag
 
 
+def _window(settings: Settings, moment: datetime) -> tuple[str, str]:
+    today = iso_date_in_time_zone(moment, settings.schedule.time_zone)
+    return add_days(today, 1), add_days(today, settings.schedule.date_horizon_days)
+
+
 def _remember_progress(
     monitor: Monitor,
+    preferences: WatchPreferences,
     scraper: Scraper,
     request: SearchRequest,
     outcome: ScrapeStatus,
@@ -229,8 +302,13 @@ def _remember_progress(
             if scraper.covers_flexible_dates
             else monitor.settings.schedule.date_stride_days
         )
-        focus = next_focus_date(
-            request.focus_date, request.window_start, request.window_end, stride
+        focus = advance_focus(
+            request.focus_date,
+            request.window_start,
+            request.window_end,
+            stride,
+            preferences.dates,
+            preferences.months,
         )
     delay = jittered_milliseconds(
         interval * 60_000, monitor.settings.schedule.jitter_ratio, random.random()

@@ -143,7 +143,20 @@ Contributor rules are in [docs/coding-standards.md](/docs/coding-standards.md). 
 
 ## Configuration
 
-The bot does not have a settings screen. BotFather only creates it and returns a token. Everything else is either an environment variable or a Python value you change and redeploy.
+BotFather creates the bot and returns a token. Routes, dates, and sources can then be changed in that chat. The first run copies `settings.py`. Later messages are stored in SQLite and used on the next search. Restarting the process keeps them.
+
+Send these commands in the deal chat:
+
+- `/settings` shows the watch list
+- `/origins add GRU` and `/origins remove GRU`
+- `/destinations add LIS` and `/destinations remove LIS`
+- `/anywhere on` and `/anywhere off`
+- `/trip one-way` and `/trip round-trip`
+- `/months 2027-06 2027-07` and `/months clear`
+- `/dates 2027-06-15` and `/dates clear`
+- `/sources` and `/source azul off`
+
+Round trip is saved. Scrapers still open one-way pages and only store a return fare when the page shows one.
 
 Copy `.env.example` to `.env`. Docker Compose loads that file. These variables are sorted:
 
@@ -157,7 +170,7 @@ Copy `.env.example` to `.env`. Docker Compose loads that file. These variables a
 | `TELEGRAM_BOT_TOKEN` | Token from BotFather. Empty means the alert is only written to the log. |
 | `TELEGRAM_CHAT_ID` | Chat that receives deal alerts. |
 
-Routes, pace, currency, and which sources run live in `flight_deals/configuration/settings.py`. Edit `ORIGIN_CODES`, `DESTINATION_CODES`, `search_anywhere`, `targets`, or set `ScraperToggle(enabled=False)` for a source, then redeploy. There is no JSON config file.
+Pace, currency, and price caps stay in `flight_deals/configuration/settings.py`. Change those in a pull request and redeploy. Routes, months, dates, and which sources run can be changed in the Telegram chat instead.
 
 ## Telegram and repair
 

@@ -21,6 +21,11 @@ class TelegramNotifier:
         """Send a broken or recovered notice."""
         self._send(self._config.admin_chat_id, text)
 
+    @property
+    def telegram_config(self) -> TelegramConfig:
+        """Return the token and chats this notifier uses."""
+        return self._config
+
     def send_deals(self, text: str) -> None:
         """Send a deal message."""
         self._send(self._config.chat_id, text)

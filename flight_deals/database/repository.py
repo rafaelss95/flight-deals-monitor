@@ -7,9 +7,10 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+from flight_deals.configuration.watch import WatchPreferences
 from flight_deals.deals.dedupe import PriorAlert
 from flight_deals.deals.detect import HistoryPoint, HistorySummary
-from flight_deals.domain.enums import Currency, HealthStatus, ScrapeStatus
+from flight_deals.domain.enums import Currency, HealthStatus, ScrapeStatus, TripKind, parse_trip
 from flight_deals.domain.types import NormalizedFare
 from flight_deals.health.tracker import HealthState, fresh_health
 
@@ -66,6 +67,30 @@ CREATE TABLE IF NOT EXISTS scraper_backoff (
     scraper_id TEXT PRIMARY KEY,
     blocked_streak INTEGER NOT NULL,
     next_allowed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS watch_preference (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    anywhere INTEGER NOT NULL,
+    trip TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS watch_origin (
+    code TEXT PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS watch_destination (
+    code TEXT PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS watch_month (
+    month TEXT PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS watch_date (
+    depart_date TEXT PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS watch_source (
+    source TEXT PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS telegram_cursor (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    update_offset INTEGER NOT NULL
 );
 """
 
@@ -365,6 +390,95 @@ class ObservationRepository:
             (row.scraper_id, row.blocked_streak, row.next_allowed_at),
         )
         self._connection.commit()
+
+    def load_watch(self, defaults: WatchPreferences) -> WatchPreferences:
+        """Return the saved watch list, writing ``defaults`` the first time."""
+        row = self._connection.execute(
+            "SELECT anywhere, trip FROM watch_preference WHERE id = 1",
+        ).fetchone()
+        if row is None:
+            self.save_watch(defaults)
+            return defaults
+        trip = parse_trip(str(row["trip"]))
+        return WatchPreferences(
+            anywhere=int(row["anywhere"]) == 1,
+            dates=_codes(
+                self._connection,
+                "SELECT depart_date AS value FROM watch_date ORDER BY 1",
+            ),
+            destinations=_codes(
+                self._connection, "SELECT code AS value FROM watch_destination ORDER BY 1"
+            ),
+            enabled_sources=_codes(
+                self._connection, "SELECT source AS value FROM watch_source ORDER BY 1"
+            ),
+            months=_codes(self._connection, "SELECT month AS value FROM watch_month ORDER BY 1"),
+            origins=_codes(self._connection, "SELECT code AS value FROM watch_origin ORDER BY 1"),
+            trip=TripKind.ONE_WAY if trip is None else trip,
+        )
+
+    def save_watch(self, preferences: WatchPreferences) -> None:
+        """Replace the saved watch list."""
+        self._connection.execute("DELETE FROM watch_origin")
+        self._connection.execute("DELETE FROM watch_destination")
+        self._connection.execute("DELETE FROM watch_month")
+        self._connection.execute("DELETE FROM watch_date")
+        self._connection.execute("DELETE FROM watch_source")
+        self._connection.execute(
+            """
+            INSERT INTO watch_preference (id, anywhere, trip) VALUES (1, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                anywhere = excluded.anywhere,
+                trip = excluded.trip
+            """,
+            (int(preferences.anywhere), preferences.trip.value),
+        )
+        self._connection.executemany(
+            "INSERT INTO watch_origin (code) VALUES (?)",
+            [(code,) for code in preferences.origins],
+        )
+        self._connection.executemany(
+            "INSERT INTO watch_destination (code) VALUES (?)",
+            [(code,) for code in preferences.destinations],
+        )
+        self._connection.executemany(
+            "INSERT INTO watch_month (month) VALUES (?)",
+            [(month,) for month in preferences.months],
+        )
+        self._connection.executemany(
+            "INSERT INTO watch_date (depart_date) VALUES (?)",
+            [(depart_date,) for depart_date in preferences.dates],
+        )
+        self._connection.executemany(
+            "INSERT INTO watch_source (source) VALUES (?)",
+            [(source,) for source in preferences.enabled_sources],
+        )
+        self._connection.commit()
+
+    def get_update_offset(self) -> int:
+        """Return the next Telegram update id to read."""
+        row = self._connection.execute(
+            "SELECT update_offset FROM telegram_cursor WHERE id = 1",
+        ).fetchone()
+        if row is None:
+            return 0
+        return int(row["update_offset"])
+
+    def save_update_offset(self, offset: int) -> None:
+        """Remember the next Telegram update id."""
+        self._connection.execute(
+            """
+            INSERT INTO telegram_cursor (id, update_offset) VALUES (1, ?)
+            ON CONFLICT(id) DO UPDATE SET update_offset = excluded.update_offset
+            """,
+            (offset,),
+        )
+        self._connection.commit()
+
+
+def _codes(connection: sqlite3.Connection, query: str) -> tuple[str, ...]:
+    rows = connection.execute(query).fetchall()
+    return tuple(str(row["value"]) for row in rows)
 
 
 def _health_from_row(scraper_id: str, row: sqlite3.Row) -> HealthState:

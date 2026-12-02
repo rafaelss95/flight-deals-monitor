@@ -12,6 +12,7 @@ The monitor only needs outbound internet (HTTPS). Do not open any port besides S
 6. In a browser, open `https://api.telegram.org/botYOUR_TOKEN/getUpdates`.
 7. `result[0].message.chat.id` is the chat number. Put it in `TELEGRAM_CHAT_ID`.
 8. If broken-source notices should go to the same place, leave `TELEGRAM_ADMIN_CHAT_ID` empty. To split them, create a group, add the bot, and read that group's `chat.id` (group ids are negative).
+9. After the process is running, message the bot in that chat. `/settings` shows the watch list. `/origins`, `/destinations`, `/anywhere`, `/trip`, `/months`, `/dates`, and `/source` change it. The next search uses the new list. Only that chat is accepted.
 
 ## 2. Example: Oracle Cloud Always Free
 
@@ -64,7 +65,7 @@ docker compose run --rm monitor python -m flight_deals smoke google-flights
 
 `status: ok` and `fares` greater than zero means the page showed a price. `blocked` on the other sources, from this kind of IP, is the expected result until the site's edge lets the request through.
 
-Routes, pace, currency, and which sources run are Python in `flight_deals/configuration/settings.py`. Change `ORIGIN_CODES`, `DESTINATION_CODES`, or a threshold, then redeploy. To stop trying a source, set `ScraperToggle(enabled=False)` for that `Source` in `build_settings()`. There is no JSON config file. The bot itself only needs the token and the chat ids in `.env`.
+Pace, currency, and the first route list are Python in `flight_deals/configuration/settings.py`. Change a threshold there and redeploy. After the bot is running, change origins, destinations, months, dates, and sources in the deal chat. There is no JSON config file. The bot needs the token and the chat ids in `.env`.
 
 Logs:
 
