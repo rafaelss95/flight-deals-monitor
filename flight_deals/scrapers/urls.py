@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from typing import assert_never
 from urllib.parse import urlencode
 
+from flight_deals.domain.enums import Cabin
 from flight_deals.domain.types import SearchRequest
 
 _ANYWHERE = "anywhere"
@@ -17,9 +19,9 @@ def skyscanner_url(request: SearchRequest) -> str:
     query = urlencode(
         {
             "adultsv2": str(request.adults),
-            "cabinclass": "economy",
-            "currency": "BRL",
-            "locale": "pt-BR",
+            "cabinclass": _cabin_word(request.cabin),
+            "currency": request.currency.value,
+            "locale": request.locale,
             "rtn": "0",
         },
     )
@@ -42,7 +44,7 @@ def latam_url(request: SearchRequest) -> str:
     query = urlencode(
         {
             "adt": str(request.adults),
-            "cabin": "Economy",
+            "cabin": _cabin_word(request.cabin).title(),
             "chd": _CHILD_COUNT,
             "destination": request.destination or "",
             "inf": _INFANT_COUNT,
@@ -125,7 +127,7 @@ def air_france_klm_url(request: SearchRequest) -> str:
     destination = request.destination or ""
     query = urlencode(
         {
-            "cabinClass": "ECONOMY",
+            "cabinClass": _cabin_word(request.cabin).upper(),
             "connections": f"{request.origin}:A:{date}>{destination}:A",
             "pax": f"{request.adults}:0:0:0:0:0:0:0",
         },
@@ -141,7 +143,7 @@ def azul_url(request: SearchRequest) -> str:
             "c[0].as": request.destination or "",
             "c[0].ds": request.origin,
             "c[0].std": f"{month}/{day}/{year}",
-            "cc": "BRL",
+            "cc": request.currency.value,
             "f.dl": "3",
             "f.dr": "3",
             "p[0].c": str(request.adults),
@@ -150,3 +152,11 @@ def azul_url(request: SearchRequest) -> str:
         },
     )
     return f"https://www.voeazul.com.br/br/pt/home/selecao-voo?{query}"
+
+
+def _cabin_word(cabin: Cabin) -> str:
+    match cabin:
+        case Cabin.ECONOMY:
+            return "economy"
+        case _ as unreachable:
+            assert_never(unreachable)

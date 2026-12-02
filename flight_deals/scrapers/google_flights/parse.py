@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from flight_deals.configuration.countries import Country
+from flight_deals.configuration.countries import Country, country_profile
 from flight_deals.domain.dates import parse_calendar_label_date
-from flight_deals.domain.enums import Cabin, Currency, Source
+from flight_deals.domain.enums import Cabin, Source
 from flight_deals.domain.money import parse_displayed_amount, parse_whole_amount
 from flight_deals.domain.normalize import cheapest_per_date, normalize_fare
 from flight_deals.domain.types import FareDraft, NormalizedFare, SearchRequest
@@ -38,7 +38,9 @@ def collect_google_fares(
         origin=request.origin,
         source=Source.GOOGLE_FLIGHTS,
         text=body_text,
-        url=google_flights_url(request.origin, destination, request.focus_date, request.adults),
+        url=google_flights_url(
+            request.origin, destination, request.focus_date, request.adults, country
+        ),
     )
     combined = cheapest_per_date([*listed, *_calendar_fares(cells, country, observed_at, request)])
     return [
@@ -83,7 +85,7 @@ def _calendar_fares(
         fare = normalize_fare(
             FareDraft(
                 airlines=(),
-                currency=Currency.BRL,
+                currency=country_profile(country).currency,
                 depart_date=depart_date,
                 destination=destination,
                 displayed_price=parsed.displayed,
@@ -93,7 +95,9 @@ def _calendar_fares(
                 return_date=None,
                 source=Source.GOOGLE_FLIGHTS,
                 stops=None,
-                url=google_flights_url(request.origin, destination, depart_date, request.adults),
+                url=google_flights_url(
+                    request.origin, destination, depart_date, request.adults, country
+                ),
             ),
             cabin=Cabin.ECONOMY,
             country=country,

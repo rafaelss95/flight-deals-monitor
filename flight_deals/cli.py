@@ -17,12 +17,14 @@ from flight_deals.domain.dates import add_days, iso_date_in_time_zone
 from flight_deals.domain.enums import (
     Cabin,
     Command,
+    CommandFlag,
     Currency,
     LogLevel,
     ScrapeStatus,
     SmokeScope,
     Source,
     parse_command,
+    parse_command_flag,
     parse_source,
 )
 from flight_deals.domain.money import format_money
@@ -44,8 +46,8 @@ def main(argv: list[str] | None = None) -> int:
             "Usage:\n"
             "  flight-deals smoke google-flights\n"
             "  flight-deals smoke all\n"
-            "  flight-deals once --source google-flights --origin GRU "
-            "--destination REC --date 2027-03-16\n"
+            "  flight-deals once --source google-flights --origin CDG "
+            "--destination JFK --date 2027-03-16\n"
             "  flight-deals health\n"
             "  flight-deals\n",
         )
@@ -138,7 +140,7 @@ def run_once(arguments: list[str]) -> int:
     """Run one search described by flags."""
     settings = build_settings()
     flags = _flags(arguments)
-    source = parse_source(flags.get("source", Source.GOOGLE_FLIGHTS.value))
+    source = parse_source(flags.get(CommandFlag.SOURCE, Source.GOOGLE_FLIGHTS.value))
     available = enabled_scrapers(create_scrapers(settings.country), settings.scrapers)
     if source is None:
         sys.stdout.write("Unknown source.\n")
@@ -188,7 +190,7 @@ def _smoke_request(settings: Settings) -> SearchRequest:
         currency=_currency(settings),
         destination=settings.smoke.destination,
         focus_date=focus,
-        locale="pt-BR",
+        locale=country_profile(settings.country).language_tag,
         observed_at=datetime.now(UTC),
         origin=settings.smoke.origin,
         window_end=add_days(today, settings.schedule.date_horizon_days),
@@ -196,17 +198,17 @@ def _smoke_request(settings: Settings) -> SearchRequest:
     )
 
 
-def _once_request(settings: Settings, flags: dict[str, str]) -> SearchRequest:
+def _once_request(settings: Settings, flags: dict[CommandFlag, str]) -> SearchRequest:
     today = iso_date_in_time_zone(datetime.now(UTC), settings.schedule.time_zone)
     return SearchRequest(
         adults=settings.adults,
         cabin=Cabin.ECONOMY,
         currency=_currency(settings),
-        destination=flags.get("destination", settings.smoke.destination),
-        focus_date=flags.get("date", add_days(today, settings.smoke.days_ahead)),
-        locale="pt-BR",
+        destination=flags.get(CommandFlag.DESTINATION, settings.smoke.destination),
+        focus_date=flags.get(CommandFlag.DATE, add_days(today, settings.smoke.days_ahead)),
+        locale=country_profile(settings.country).language_tag,
         observed_at=datetime.now(UTC),
-        origin=flags.get("origin", settings.smoke.origin),
+        origin=flags.get(CommandFlag.ORIGIN, settings.smoke.origin),
         window_end=add_days(today, settings.schedule.date_horizon_days),
         window_start=add_days(today, 1),
     )
@@ -216,13 +218,15 @@ def _currency(settings: Settings) -> Currency:
     return Currency(country_profile(settings.country).currency.value)
 
 
-def _flags(arguments: list[str]) -> dict[str, str]:
-    found: dict[str, str] = {}
+def _flags(arguments: list[str]) -> dict[CommandFlag, str]:
+    found: dict[CommandFlag, str] = {}
     index = 0
     while index < len(arguments):
         token = arguments[index]
         if token.startswith("--") and index + 1 < len(arguments):
-            found[token[2:]] = arguments[index + 1]
+            flag = parse_command_flag(token[2:])
+            if flag is not None:
+                found[flag] = arguments[index + 1]
             index += 2
             continue
         index += 1

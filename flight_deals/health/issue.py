@@ -44,7 +44,7 @@ def build_issue_body(report: IncidentReport) -> str:
         "",
         (
             "The monitor does not invent prices. This issue asks a coding agent to open a fix "
-            "pull request. You review and approve it. Do not auto-merge."
+            "pull request. The repository owner approves it. Do not auto-merge."
         ),
         "",
         "How to reproduce on the monitor machine:",

@@ -79,7 +79,7 @@ class HealthMonitor:
                 detail=result.detail,
                 display_name=scraper.display_name,
                 incident_id=incident_id,
-                outcome=result.status.value,
+                outcome=result.status,
             ),
         )
         alerted = replace(state, alerted_broken=True)

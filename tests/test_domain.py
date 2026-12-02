@@ -15,7 +15,7 @@ from flight_deals.domain.dates import (
     parse_calendar_label_date,
     span_days,
 )
-from flight_deals.domain.enums import Cabin, Currency, Source
+from flight_deals.domain.enums import Cabin, Currency, Source, parse_command_flag
 from flight_deals.domain.money import (
     format_money,
     is_absurd_price,
@@ -23,6 +23,7 @@ from flight_deals.domain.money import (
     parse_whole_amount,
 )
 from flight_deals.domain.normalize import cheapest_per_date, normalize_fare, split_absurd
+from flight_deals.domain.routes import build_route_pairs
 from flight_deals.domain.types import FareDraft, NormalizedFare
 from flight_deals.errors import ConfigError
 
@@ -78,6 +79,12 @@ def test_any_iata_code_is_a_route_endpoint() -> None:
     assert resolve_airport("GRU").metro == "SAO"
     assert resolve_airport("CGH").metro == "SAO"
     assert resolve_airport("REC").metro == "REC"
+    assert parse_command_flag("nope") is None
+    pairs = build_route_pairs(
+        (resolve_airport("GRU"),),
+        (resolve_airport("CGH"), resolve_airport("GRU"), resolve_airport("REC")),
+    )
+    assert [destination.code for _, destination in pairs] == ["REC"]
 
 
 def _draft(**overrides: object) -> FareDraft:

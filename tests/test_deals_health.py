@@ -154,7 +154,7 @@ def test_repository_round_trip() -> None:
         detail="403",
         display_name="Azul",
         incident_id="abc",
-        outcome="blocked",
+        outcome=ScrapeStatus.BLOCKED,
     )
     repository.close()
 

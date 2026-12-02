@@ -9,6 +9,8 @@ from __future__ import annotations
 import base64
 from urllib.parse import urlencode
 
+from flight_deals.configuration.countries import Country, country_profile
+
 _FIELD_AIRPORT = 2
 _FIELD_DATE = 2
 _FIELD_DESTINATION = 14
@@ -26,10 +28,24 @@ _WIRE_LENGTH = 2
 _WIRE_VARINT = 0
 
 
-def google_flights_url(origin: str, destination: str, focus_date: str, adults: int) -> str:
-    """Return a one-way Google Flights search URL."""
+def google_flights_url(
+    origin: str,
+    destination: str,
+    focus_date: str,
+    adults: int,
+    country: Country,
+) -> str:
+    """Return a one-way Google Flights search URL for ``country``."""
     token = encode_tfs(adults=adults, destination=destination, focus_date=focus_date, origin=origin)
-    query = urlencode({"curr": "BRL", "gl": "br", "hl": "pt-BR", "tfs": token})
+    profile = country_profile(country)
+    query = urlencode(
+        {
+            "curr": profile.currency.value,
+            "gl": profile.country.value.lower(),
+            "hl": profile.language_tag,
+            "tfs": token,
+        },
+    )
     return f"https://www.google.com/travel/flights/search?{query}"
 
 

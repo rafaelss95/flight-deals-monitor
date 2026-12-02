@@ -1,29 +1,31 @@
 # Branch protection for main
 
-Changes to `main` should arrive only through a pull request whose checks passed. You should still be able to merge your own pull requests, because GitHub will not let the author approve them.
+Changes to `main` should arrive only through a pull request whose checks passed and that the repository owner approved. The author of a pull request cannot approve it. There is no bypass for that review.
 
 This repository's automation token could not create the ruleset. Apply it in the GitHub UI, or with a token that has administration on the repository.
 
-## Ruleset that requires a pull request and the CI check
+## Code owners
+
+`.github/CODEOWNERS` names the repository owner for every path. The ruleset below requires that owner's review.
+
+## Ruleset
 
 Settings → Rules → Rulesets → New ruleset → New branch ruleset.
 
-- Name: `main is pull request only`
+- Name: `main requires owner approval`
 - Enforcement: Active
-- Bypass list: empty. Do not add an admin bypass if you want to block direct pushes, including your own.
+- Bypass list: empty. Do not add an admin bypass.
 - Target: branch, include `main`
 - Rules:
   - Restrict deletions
   - Block force pushes
-  - Require a pull request before merging (do not require approving reviews on this ruleset)
+  - Require a pull request before merging
+  - Require 1 approving review
+  - Require review from code owners
   - Require status checks to pass: `check` and `pull-request-title`
 
-That blocks a direct push to `main` and still lets you merge a green pull request without a second account.
-
-## Optional second ruleset for a review
-
-If you later want a review from someone else, add a second ruleset that requires one approval and add yourself to its bypass list with pull-request bypass. Do not put that requirement on the first ruleset, or your own pull requests cannot be merged.
+A green pull request still waits for the owner. GitHub does not count the author's own review.
 
 ## API shape
 
-A token with `Administration` can create the first ruleset with `POST /repos/rafaelss95/flight-deals-monitor/rulesets`. The body needs `enforcement: active`, `conditions` matching `refs/heads/main`, and rules `deletion`, `non_fast_forward`, `pull_request` (with `required_approving_review_count: 0`), and `required_status_checks` for `check` and `pull-request-title`. Leave `bypass_actors` empty.
+A token with `Administration` can create the ruleset with `POST /repos/rafaelss95/flight-deals-monitor/rulesets`. The body needs `enforcement: active`, `conditions` matching `refs/heads/main`, and `bypass_actors` empty. The rules are `deletion`, `non_fast_forward`, `pull_request` (with `required_approving_review_count: 1` and `require_code_owner_review: true`), and `required_status_checks` for `check` and `pull-request-title`.

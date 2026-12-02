@@ -3,18 +3,27 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 from flight_deals.errors import ConfigError
 
 _IATA_LENGTH = 3
 
-# Codes that share a city. A code missing here is its own metro, so it is not skipped.
-_METRO_BY_CODE: dict[str, str] = {
-    "CGH": "SAO",
-    "GIG": "RIO",
-    "GRU": "SAO",
-    "SDU": "RIO",
-    "VCP": "SAO",
+
+class Metro(StrEnum):
+    """Cities that use more than one airport code."""
+
+    RIO = "RIO"
+    SAO = "SAO"
+
+
+# A code missing here is its own metro, so it is not skipped.
+_METRO_BY_CODE: dict[str, Metro] = {
+    "CGH": Metro.SAO,
+    "GIG": Metro.RIO,
+    "GRU": Metro.SAO,
+    "SDU": Metro.RIO,
+    "VCP": Metro.SAO,
 }
 
 
@@ -31,4 +40,6 @@ def resolve_airport(code: str) -> Airport:
     if len(code) != _IATA_LENGTH or not code.isalpha() or not code.isupper():
         message = f"{code} is not an IATA airport code"
         raise ConfigError(message)
-    return Airport(code=code, metro=_METRO_BY_CODE.get(code, code))
+    shared = _METRO_BY_CODE.get(code)
+    metro = code if shared is None else shared.value
+    return Airport(code=code, metro=metro)

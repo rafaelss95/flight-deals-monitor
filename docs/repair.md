@@ -14,7 +14,7 @@ Each search ends in one of these states:
 | `blocked`         | 403, captcha, Access Denied                        | Yes.                           |
 | `empty`           | It opened and found neither a price nor a notice   | Yes.                           |
 | `error`           | Timeout or an exception                            | Yes.                           |
-| `malformed`       | There was an `R$` that could not be tied to a date | Yes.                           |
+| `malformed`       | A currency amount could not be tied to a date      | Yes.                           |
 | `no_availability` | The page said there is no flight                   | No. The scraper read the page. |
 | `ok`              | A price was tied to a date and airports            | No. Resets the counter.        |
 

@@ -35,7 +35,7 @@ class GoogleFlightsScraper(Scraper):
         return self._route(request, page)
 
     def _anywhere(self, request: SearchRequest, page: BrowserPage) -> ScrapeResult:
-        url = google_explore_url(request.origin)
+        url = google_explore_url(request.origin, self._country)
         view = page.capture(url, open_calendar=False)
         try:
             return self._explore_view(request, view, url)
@@ -48,7 +48,13 @@ class GoogleFlightsScraper(Scraper):
         destination = request.destination
         if destination is None:
             return _failure("Missing destination.", ScrapeStatus.ERROR, None)
-        url = google_flights_url(request.origin, destination, request.focus_date, request.adults)
+        url = google_flights_url(
+            request.origin,
+            destination,
+            request.focus_date,
+            request.adults,
+            self._country,
+        )
         view = page.capture(url, open_calendar=True)
         try:
             return self._route_view(request, view)

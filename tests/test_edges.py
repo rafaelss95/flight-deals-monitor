@@ -135,7 +135,7 @@ def test_cli_smoke_and_once(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(BrowserPool, "with_page", _with_page)
     assert main(["smoke", "azul"]) == 1
-    assert main(["once", "--source", "gol", "--origin", "GRU", "--destination", "REC"]) == 1
+    assert main(["once", "--source", "gol", "--origin", "CDG", "--destination", "JFK"]) == 1
     assert main(["once", "--source", "nope"]) == 1
 
 

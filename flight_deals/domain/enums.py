@@ -20,6 +20,15 @@ class Command(StrEnum):
     SMOKE = "smoke"
 
 
+class CommandFlag(StrEnum):
+    """Flags accepted by the once command."""
+
+    DATE = "date"
+    DESTINATION = "destination"
+    ORIGIN = "origin"
+    SOURCE = "source"
+
+
 class Currency(StrEnum):
     """Currencies the country table can format."""
 
@@ -104,6 +113,21 @@ class Source(StrEnum):
     LUFTHANSA = "lufthansa"
     SKYSCANNER = "skyscanner"
     TAP = "tap"
+
+
+def parse_command_flag(value: str) -> CommandFlag | None:
+    """Return the flag named by ``value``, or ``None`` when it is unknown."""
+    match value:
+        case CommandFlag.DATE:
+            return CommandFlag.DATE
+        case CommandFlag.DESTINATION:
+            return CommandFlag.DESTINATION
+        case CommandFlag.ORIGIN:
+            return CommandFlag.ORIGIN
+        case CommandFlag.SOURCE:
+            return CommandFlag.SOURCE
+        case _:
+            return None
 
 
 def parse_command(value: str | None) -> Command | None:

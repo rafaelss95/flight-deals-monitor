@@ -15,11 +15,11 @@ A date becomes an alert when all of these hold:
 
 The same alert is not repeated. It is sent again only if the price drops another 5% and 3 hours have passed. One search sends at most 5 dates to Telegram.
 
-An absurd price (below R$ 20 or above R$ 80,000, configurable) is discarded. The program does not fill in, convert, or guess a value the page did not show.
+An absurd price (below 2,000 cents or above 8,000,000 cents, configurable) is discarded. For Brazil those bounds format as R$ 20,00 and R$ 80.000,00. For the United States they format as $20.00 and $80,000.00. The program does not fill in, convert, or guess a value the page did not show.
 
 ## Routes and dates
 
-The monitor can watch any IATA airport to any other IATA airport. The codes it watches are `ORIGIN_CODES` and `DESTINATION_CODES` in `flight_deals/configuration/settings.py`. Any three-letter code is valid. There is no airport catalog. `search_anywhere` in `build_routes()` turns anywhere search on or off.
+The monitor can watch any IATA airport to any other IATA airport. The codes it watches are `ORIGIN_CODES` and `DESTINATION_CODES` in `flight_deals/configuration/settings.py`. Any three-letter code is valid. There is no airport catalog. Replace either tuple and redeploy. `search_anywhere` in `build_routes()` turns anywhere search on or off.
 
 The example origins are the Aracaju, Sao Paulo, Brasilia, and Rio airports:
 
@@ -35,9 +35,22 @@ The example origins are the Aracaju, Sao Paulo, Brasilia, and Rio airports:
 
 <!-- /sort:example-origins -->
 
-Google Flights and Skyscanner also search anywhere from each origin when `search_anywhere` is true. Google Explore stores the city name the page shows (for example `Lisboa`), not a guessed IATA code, so those round-trip cards do not mix into a one-way airport average. The other airlines search `DESTINATION_CODES`. Airports in the same city are not paired. GRU, CGH, and VCP share Sao Paulo. GIG and SDU share Rio. Add a metro in `flight_deals/configuration/airports.py` when two codes you watch are the same city.
+The example destinations mix several countries. They are not a catalog:
 
-The window is the next 365 days, economy, 1 adult. Airline searches are one way. Google Explore reports the trip the page shows. Money and dates are formatted for the `Country` on the settings (Brazil: BRL, `pt-BR`).
+<!-- sort:example-destinations -->
+
+- CDG
+- EZE
+- JFK
+- LHR
+- LIS
+- REC
+
+<!-- /sort:example-destinations -->
+
+Google Flights and Skyscanner also search anywhere from each origin when `search_anywhere` is true. Google Explore stores the city name the page shows (for example `Lisboa` or `New York`), not a guessed IATA code, so those round-trip cards do not mix into a one-way airport average. The other airlines search `DESTINATION_CODES`. Airports in the same city are not paired. GRU, CGH, and VCP share Sao Paulo. GIG and SDU share Rio. Add a `Metro` member in `flight_deals/configuration/airports.py` when two codes you watch are the same city.
+
+The window is the next 365 days, economy, 1 adult. Airline searches are one way. Google Explore reports the trip the page shows. Money and dates follow the `Country` on the settings. The shipped settings use Brazil (`pt-BR`, BRL). The same formatters work for the other countries in that enum.
 
 ## Pace
 
@@ -67,9 +80,9 @@ Checked on December 2, 2026, from a datacenter IP. Airline sites often refuse th
 
 ## Example Telegram messages
 
-These values are fictional. `flight_deals/alerts/examples.py` renders them with the same formatters the notifier uses. The date and currency follow the Brazil locale.
+These values are fictional. `flight_deals/alerts/examples.py` renders them with the same formatters the notifier uses. One sample uses Brazil and one uses the United States.
 
-### Deal alert
+### Deal alert, Brazil
 
 ```text
 Deal · Google Flights
@@ -80,6 +93,19 @@ GRU → LIS
   https://example.test/flights/gru-lis
 
 2 other dates on this route are also on sale.
+```
+
+### Deal alert, United States
+
+```text
+Deal · Google Flights
+JFK → LHR
+
+• Jun 15, 2027: $450.00 (40% below the average of $750.00)
+  Nonstop · Example Air
+  https://example.test/flights/jfk-lhr
+
+1 other dates on this route are also on sale.
 ```
 
 ### Admin alert
@@ -105,7 +131,7 @@ uv run ruff check .
 uv run ruff format --check .
 uv run mypy flight_deals
 uv run flight-deals smoke google-flights
-uv run flight-deals once --source google-flights --origin GRU --destination REC --date 2027-03-16
+uv run flight-deals once --source google-flights --origin CDG --destination JFK --date 2027-03-16
 uv run python -m flight_deals
 ```
 
@@ -198,7 +224,7 @@ flowchart TD
   threshold -->|no| wait[Try again later]
   threshold -->|yes| incident[Write the incident and message the admin]
   incident --> issue[Open a GitHub issue and dispatch Repair scraper]
-  issue --> review[You review a fix pull request]
+  issue --> review[The repository owner approves the pull request]
   reset --> recovered{Was it broken?}
   recovered -->|yes| notice[Message that the source recovered]
 ```
@@ -221,7 +247,7 @@ There is also a systemd unit at `deploy/flight-deals.service`.
 - Optional: a fine-grained PAT for this repository, with Issues and Actions read and write, for the repair hook.
 - Optional: caps in `targets` in the route configuration.
 - Review any fix pull request. There is no auto-merge.
-- Protect `main` so changes arrive only through a pull request. The exact ruleset steps are in [docs/branch-protection.md](/docs/branch-protection.md). This agent could not apply them with the available token.
+- Protect `main` so a change arrives only through a pull request that the repository owner approved. The ruleset steps are in [docs/branch-protection.md](/docs/branch-protection.md). This agent could not apply them with the available token.
 
 ## References
 

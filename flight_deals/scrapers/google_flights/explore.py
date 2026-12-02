@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from urllib.parse import quote_plus
+from urllib.parse import urlencode
 
-from flight_deals.configuration.countries import Country
+from flight_deals.configuration.countries import Country, country_profile
 from flight_deals.domain.dates import month_number
 from flight_deals.domain.enums import Cabin, Currency, Source
 from flight_deals.domain.money import parse_displayed_amount
@@ -40,10 +40,18 @@ class ExploreCard:
     stops: int | None
 
 
-def google_explore_url(origin: str) -> str:
-    """Return the explore URL for flights from ``origin``."""
-    query = quote_plus(f"Flights from {origin}")
-    return f"https://www.google.com/travel/explore?curr=BRL&gl=br&hl=pt-BR&q={query}"
+def google_explore_url(origin: str, country: Country) -> str:
+    """Return the explore URL for flights from ``origin`` in ``country``."""
+    profile = country_profile(country)
+    query = urlencode(
+        {
+            "curr": profile.currency.value,
+            "gl": profile.country.value.lower(),
+            "hl": profile.language_tag,
+            "q": f"Flights from {origin}",
+        },
+    )
+    return f"https://www.google.com/travel/explore?{query}"
 
 
 def fares_from_explore_text(

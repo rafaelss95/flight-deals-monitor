@@ -117,7 +117,7 @@ def _gitignore_problems(path: Path) -> list[str]:
 def _readme_list_problems(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
     problems: list[str] = []
-    for name in ("example-origins", "sources"):
+    for name in ("example-destinations", "example-origins", "sources"):
         start = f"<!-- sort:{name} -->"
         end = f"<!-- /sort:{name} -->"
         if start not in text or end not in text:

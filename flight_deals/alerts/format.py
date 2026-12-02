@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from flight_deals.configuration.countries import Country
 from flight_deals.deals.detect import DealDecision
 from flight_deals.domain.dates import format_trip_date
+from flight_deals.domain.enums import ScrapeStatus
 from flight_deals.domain.money import format_money
 from flight_deals.domain.types import NormalizedFare
 
@@ -48,14 +49,14 @@ def format_broken_message(
     detail: str,
     display_name: str,
     incident_id: str,
-    outcome: str,
+    outcome: ScrapeStatus,
 ) -> str:
     """Build the admin message for a broken source."""
     return "\n".join(
         (
             f"Broken source: {display_name}",
             f"Consecutive failures: {consecutive_failures}",
-            f"Status: {outcome}",
+            f"Status: {outcome.value}",
             f"Detail: {detail}",
             f"Incident: {incident_id}",
             (
