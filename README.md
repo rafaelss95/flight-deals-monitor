@@ -182,64 +182,56 @@ If a source comes back empty, malformed, absurd, blocked, or in error for 3 sear
 
 ```mermaid
 flowchart LR
-  subgraph app [create_monitor]
-    Scheduler
-    Scrapers
-    Repository[ObservationRepository]
-    Detector[DealDetector]
-    Notifier[TelegramNotifier]
-    Health[HealthMonitor]
-  end
-  Scheduler --> Scrapers
-  Scheduler --> Repository
-  Scheduler --> Detector
-  Scheduler --> Notifier
-  Scheduler --> Health
-  Health --> Repository
-  Health --> Notifier
+  scheduler[Scheduler] --> scrapers[Scrapers]
+  scrapers --> repository[Repository]
+  repository --> detector[Detector]
+  detector --> notifier[Notifier]
+  scrapers --> health[Health]
+  health --> notifier
+  health --> repository
 ```
 
 ```mermaid
-flowchart TD
-  start[Pick the next due search] --> delay[Wait 20 to 45 seconds]
-  delay --> open[Open the site in Chromium]
-  open --> read[Read the price on the page]
-  read --> store[Store the observation]
-  store --> deal{At least 30 percent below the route average?}
+flowchart LR
+  start[Next due search] --> delay[Wait 20 to 45 seconds]
+  delay --> open[Open the page]
+  open --> read[Read the price]
+  read --> store[Store it]
+  store --> deal{30 percent below average?}
   deal -->|yes| telegram[Send Telegram]
-  deal -->|no| progress[Advance the focus date]
+  deal -->|no| progress[Advance the date]
   telegram --> progress
   progress --> start
 ```
 
 ```mermaid
-flowchart TD
-  fare[Fare from the page] --> absurd{Inside the allowed cents range?}
-  absurd -->|no| drop[Discard it]
-  absurd -->|yes| history[Mean of the cheapest price per departure date]
-  history --> samples{At least 8 dates spanning 7 days?}
-  samples -->|no| target{At or below a configured cap?}
-  samples -->|yes| below{At least 30 percent below the mean?}
-  below -->|yes| dedupe{Same fingerprint already sent, unless another 5 percent and 3 hours?}
-  below -->|no| target
-  target -->|yes| dedupe
-  target -->|no| keep[Store only]
-  dedupe -->|new| send[Send one message per route]
+flowchart LR
+  fare[Fare] --> range{Cents in range?}
+  range -->|no| drop[Discard]
+  range -->|yes| history[Per-date average]
+  history --> ready{8 dates over 7 days?}
+  ready -->|yes| below{30 percent below?}
+  ready -->|no| cap{At or below a cap?}
+  below -->|yes| dedupe{New, or 5 percent and 3 hours?}
+  below -->|no| cap
+  cap -->|yes| dedupe
+  cap -->|no| keep[Store only]
+  dedupe -->|new| send[Send]
   dedupe -->|already sent| keep
 ```
 
 ```mermaid
-flowchart TD
-  result[Search result] --> kind{ok or no availability?}
-  kind -->|yes| reset[Reset the failure counter]
-  kind -->|no| count[Add one consecutive failure]
-  count --> threshold{Three failures in a row?}
-  threshold -->|no| wait[Try again later]
-  threshold -->|yes| incident[Write the incident and message the admin]
-  incident --> issue[Open a GitHub issue and dispatch Repair scraper]
-  issue --> review[The repository owner approves the pull request]
+flowchart LR
+  result[Search result] --> kind{Readable page?}
+  kind -->|yes| reset[Reset failures]
+  kind -->|no| count[Add one failure]
+  count --> threshold{Three in a row?}
+  threshold -->|no| wait[Try later]
+  threshold -->|yes| incident[Alert and save HTML]
+  incident --> issue[Open a repair issue]
+  issue --> review[Owner approves the pull request]
   reset --> recovered{Was it broken?}
-  recovered -->|yes| notice[Message that the source recovered]
+  recovered -->|yes| notice[Say it recovered]
 ```
 
 ## Docker
