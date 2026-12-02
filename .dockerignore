@@ -1,0 +1,9 @@
+.github
+.git
+.env
+data
+deploy
+dist
+docs
+node_modules
+tmp-*.mjs

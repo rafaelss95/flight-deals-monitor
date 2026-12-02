@@ -1,0 +1,16 @@
+[Unit]
+Description=Flight deal monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/flight-deals-monitor
+EnvironmentFile=/opt/flight-deals-monitor/.env
+ExecStart=/home/ubuntu/.local/bin/uv run python -m flight_deals
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

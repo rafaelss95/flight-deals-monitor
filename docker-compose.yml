@@ -1,0 +1,18 @@
+services:
+  monitor:
+    build: .
+    env_file:
+      - .env
+    environment:
+      DATABASE_PATH: /app/data/flight-deals.sqlite
+      INCIDENT_DIR: /app/data/incidents
+    healthcheck:
+      interval: 60s
+      retries: 3
+      start_period: 40s
+      test: ["CMD", "/app/.venv/bin/python", "-m", "flight_deals", "health"]
+      timeout: 20s
+    restart: unless-stopped
+    shm_size: "1gb"
+    volumes:
+      - ./data:/app/data

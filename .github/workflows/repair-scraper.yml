@@ -1,0 +1,51 @@
+name: Repair scraper
+
+on:
+  workflow_dispatch:
+    inputs:
+      detail:
+        description: Error summary
+        required: false
+        type: string
+      incident_id:
+        description: Incident id under data/incidents
+        required: false
+        type: string
+      scraper:
+        description: Broken scraper
+        required: true
+        type: choice
+        options:
+          - air-france-klm
+          - azul
+          - gol
+          - google-flights
+          - iberia
+          - latam
+          - lufthansa
+          - skyscanner
+          - tap
+
+permissions:
+  actions: write
+  contents: read
+  issues: write
+
+jobs:
+  open-request:
+    name: Open a request for a coding agent
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run python scripts/repair_scraper.py
+        env:
+          DETAIL: ${{ inputs.detail }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INCIDENT_ID: ${{ inputs.incident_id }}
+          SCRAPER: ${{ inputs.scraper }}
