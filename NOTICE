@@ -7,7 +7,7 @@ fast-flights, MIT license:
 - https://github.com/decocms/fast-flights-ts
   Copyright (c) 2025 fast-flights Contributors
 
-The encoder in `src/scrapers/google-flights/encode.ts` was written here.
+The encoder in `flight_deals/scrapers/google_flights/encode.py` was written here.
 The MIT license text of those projects is included below because the `tfs`
 layout was reused.
 

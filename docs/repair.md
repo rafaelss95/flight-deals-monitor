@@ -16,7 +16,7 @@ Each search ends in one of these states:
 | `blocked`         | 403, captcha, Access Denied                        | Yes.                           |
 | `error`           | Timeout or an exception                            | Yes.                           |
 
-`schedule.failureThreshold` (default 3) is how many searches in a row in that state it takes. The source then becomes `broken`.
+`failure_threshold` (default 3) is how many searches in a row in that state it takes. The source then becomes `broken`.
 
 ## What the process does
 
@@ -35,8 +35,8 @@ When a later search is `ok` or `no_availability` again, the admin is told the so
 The issue already includes:
 
 - the scraper id and the status (`blocked`, `malformed`, and so on);
-- the command `npm run smoke -- <scraper>`;
-- the path `src/scrapers/<scraper>/`;
+- the command `uv run flight-deals smoke <scraper>`;
+- the path `flight_deals/scrapers/`;
 - a clip of the HTML.
 
 In Cursor, open a Cloud Agent on this repository pointed at that issue. The ask for the agent is: fix only that scraper, prove it with smoke when the site responds, and open a pull request. You review it. Merging stays manual. The workflow has no contents write permission on purpose.

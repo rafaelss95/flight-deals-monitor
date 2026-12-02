@@ -1,24 +1,21 @@
-FROM node:22-bookworm
+FROM python:3.13.18-bookworm
+
+COPY --from=ghcr.io/astral-sh/uv:0.13.12 /uv /uvx /bin/
 
 WORKDIR /app
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-ENV NODE_OPTIONS=--disable-warning=ExperimentalWarning
+ENV UV_COMPILE_BYTECODE=1
+ENV UV_LINK_MODE=copy
 
-COPY package.json package-lock.json ./
-RUN npm ci
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev \
+    && uv run playwright install --with-deps chromium \
+    && rm -rf /var/lib/apt/lists/*
 
-COPY tsconfig.json tsconfig.build.json eslint.config.js ./
-COPY src ./src
-COPY config ./config
-
-RUN npm run build \
-  && npx playwright install --with-deps chromium \
-  && npm prune --omit=dev \
-  && rm -rf /var/lib/apt/lists/*
+COPY flight_deals ./flight_deals
 
 RUN mkdir -p /app/data
-
 VOLUME ["/app/data"]
 
-CMD ["node", "--disable-warning=ExperimentalWarning", "dist/main.js"]
+CMD ["/app/.venv/bin/python", "-m", "flight_deals"]

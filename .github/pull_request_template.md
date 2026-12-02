@@ -4,11 +4,11 @@
 
 ## Checks
 
-- [ ] `npm run typecheck`
-- [ ] `npm run lint`
-- [ ] `npm run format:check`
-- [ ] `npm test`
-- [ ] `npm run build`
+- [ ] `uv run ruff check .`
+- [ ] `uv run ruff format --check .`
+- [ ] `uv run mypy flight_deals`
+- [ ] `uv run pytest`
+- [ ] `docker build -t flight-deals-monitor .`
 
 ## Notes
 

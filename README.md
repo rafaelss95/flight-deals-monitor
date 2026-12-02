@@ -12,78 +12,133 @@ A date becomes an alert when:
 
 - at least 8 dates have been observed and the first and last observations are 7 or more days apart; and
 - the price is 30% or more below that average; or
-- the price is at or below a cap you set in `config/routes.json`.
+- the price is at or below a cap you set in `targets` inside `flight_deals/configuration/settings.py`.
 
-The same alert is not repeated. It is sent again only if the price drops another 5% and 3 hours have passed. One search sends at most 5 dates to Telegram; the rest are counted in the same message and marked so they do not ping again.
+The same alert is not repeated. It is sent again only if the price drops another 5% and 3 hours have passed. One search sends at most 5 dates to Telegram.
 
 An absurd price (below R$ 20 or above R$ 80,000, configurable) is discarded. The program does not fill in, convert, or guess a value the page did not show.
 
 ## Routes and dates
 
-Origins: AJU, GRU, CGH, VCP, BSB, GIG, SDU. Maceio is excluded.
+Origins stay AJU, GRU, CGH, VCP, BSB, GIG, and SDU. Maceio is excluded. Airport codes are the `AirportCode` enum. A string that is not a member fails at runtime when parsed.
 
-Destinations: Brazilian capitals except Maceio (Sao Paulo and Rio use the airports above), South America, the USA, Europe, plus Warsaw (WAW) and Vienna (VIE). The list lives in `config/routes.json`. Pairs in the same metro (GRU–CGH, GIG–SDU) are skipped.
+Google Flights and Skyscanner also search anywhere from each origin. Google Explore stores the city name the page shows (for example `Lisboa`), not a guessed IATA code, so those round-trip cards do not mix into a one-way airport average. The other airlines search the destinations of interest. Pairs in the same metro (GRU–CGH, GIG–SDU) are skipped.
 
-The window is the next 365 days, one way, economy, 1 adult, in BRL.
-
-Google Flights returns the price calendar around the focused date (61 dates in one search during verification). The focus moves 45 days on each visit, so the route covers the year across searches. Skyscanner, LATAM, GOL, and Azul read one date per visit and step forward 7 days.
+The window is the next 365 days, economy, 1 adult. Airline searches are one way. Google Explore reports the trip the page shows. Money and dates are formatted for the `Country` on the settings (Brazil: BRL, `pt-BR`).
 
 ## Pace
 
-One Chromium. There is a random wait of 20 to 45 seconds between searches, and the sites take turns. A normal route is checked again about an hour later. A hot route (it just produced a deal, or the price is volatile) is checked again in about 15 minutes, for 48 hours. If a site refuses the request, the wait doubles from 1 minute up to 15 minutes.
-
-With hundreds of pairs and five sources, a full pass takes hours. Tighten or loosen that in `config/settings.json`. Going faster raises the chance of a block.
+One Chromium. There is a random wait of 20 to 45 seconds between searches, and the sites take turns. A normal route is checked again about an hour later. A hot route is checked again in about 15 minutes, for 48 hours. If a site refuses the request, the wait doubles from 1 minute up to 15 minutes.
 
 ## Sources
 
-Each source is a module under `src/scrapers/` and returns the same normalized fare. To add Kayak or Decolar later, see [docs/adding-a-scraper.md](docs/adding-a-scraper.md).
+Each source is a subclass of `Scraper`. The process in `flight_deals/application.py` builds the repository, deal detector, Telegram notifier, health monitor, browser, and scheduler through constructors. There is no global singleton. To add Kayak or Decolar later, see [docs/adding-a-scraper.md](docs/adding-a-scraper.md).
 
-Checked on December 2, 2026, from the build environment (a datacenter IP):
+Checked on December 2, 2026, from a datacenter IP, before this Python port. The parsers and URLs are the same:
 
-| Source         | Result                                                                                                |
-| -------------- | ----------------------------------------------------------------------------------------------------- |
-| Google Flights | Worked. GRU→REC, 61 dates with a visible price. The cheapest on that read was R$ 571 on Mar 30, 2027. |
-| Skyscanner     | Blocked. HTTP 200 with the page “Are you a person or a robot?”.                                       |
-| LATAM          | Blocked. HTTP 403, Access Denied.                                                                     |
-| GOL            | Blocked. HTTP 403, Access Denied (Akamai).                                                            |
-| Azul           | Blocked. HTTP 403, Access Denied (Akamai).                                                            |
+| Source | Result |
+| --- | --- |
+| Google Flights | Worked. GRU to REC, 61 dates with a visible price. The cheapest on that read was R$ 571 on Mar 30, 2027. |
+| Skyscanner | Blocked. HTTP 200 with the page "Are you a person or a robot?". |
+| LATAM | Blocked. HTTP 403, Access Denied. |
+| GOL | Blocked. HTTP 403, Access Denied (Akamai). |
+| Azul | Blocked. HTTP 403, Access Denied (Akamai). |
 
-The four blocked sources have a search URL and a card parser (time, airports, `R$`). On this IP the fare page never rendered, so that parser was not proven live. If the VPS is refused too, the monitor marks the source broken and does not invent a price. Turn a source off with `"enabled": false` in `config/settings.json`.
+The four blocked sources have a search URL and a card parser. On that IP the fare page never rendered, so the parser was not proven live. If the VM is refused too, the monitor marks the source broken and does not invent a price. Turn a source off with `enabled=False` in settings.
 
 ## Commands
 
+Python 3.13 and [uv](https://docs.astral.sh/uv/) are required. Versions in `pyproject.toml` are exact (`==`).
+
 ```bash
-npm ci
-npx playwright install --with-deps chromium
-npm test
-npm run typecheck
-npm run lint
-npm run format:check
-npm run smoke -- google-flights
-npm run smoke -- all
-npm run once -- --scraper google-flights --origin GRU --destination REC --date 2027-03-16
-npm run dev
+uv sync --frozen
+uv run playwright install --with-deps chromium
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy flight_deals
+uv run flight-deals smoke google-flights
+uv run flight-deals once --source google-flights --origin GRU --destination REC --date 2027-03-16
+uv run python -m flight_deals
 ```
 
-`smoke` does not write to the database. The long-running process is `npm run dev` (TypeScript directly) or `npm run build && npm start`.
+`smoke` does not write to the database. The long-running process is `uv run python -m flight_deals`.
 
 ## Checks
 
-Node 22 (see `.node-version` and `engines`). Oxlint is the only linter: its recommended rules are the `correctness` category, turned on as errors for the TypeScript, import, Node, promise, unicorn, oxc, and Vitest plugins. ESLint is not installed beside it, so the two tools cannot disagree. Prettier checks formatting. Commit messages and the pull request title use [Conventional Commits](https://www.conventionalcommits.org/). `simple-git-hooks` runs lint-staged and commitlint locally; CI runs the same checks plus the build.
+Ruff lints with `select = ["ALL"]` and formats the code. The ignores in `pyproject.toml` are the ones that fight the formatter, `from __future__ import annotations`, site punctuation, schedule jitter, and collaborator parameter lists. mypy runs in strict mode. pytest fails under 90% coverage. deptry checks dependencies and vulture checks dead code. A script checks that JSON keys, enum members, and dataclass fields are sorted. Commit subjects and pull request titles are Conventional Commits. `chore` is not allowed. pre-commit runs the same checks.
 
 ## Telegram and repair
 
 Copy `.env.example` to `.env`.
 
-Without `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`, the alert is only written to the log. The bot and Oracle VM steps are in [docs/deploy-oracle.md](docs/deploy-oracle.md).
+Without `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`, the alert is only written to the log. The bot and VM steps are in [docs/deploy.md](docs/deploy.md).
 
-If a source comes back empty, malformed, absurd, blocked, or in error for 3 searches in a row, the monitor:
+If a source comes back empty, malformed, absurd, blocked, or in error for 3 searches in a row, the monitor messages the admin chat, writes HTML and JSON under `data/incidents/`, and, when GitHub is configured, opens a `[scraper-broken]` issue and dispatches `Repair scraper`. A page that says there is no flight does not count. Nothing is merged automatically. See [docs/repair.md](docs/repair.md).
 
-1. messages the admin chat;
-2. writes HTML and JSON under `data/incidents/`;
-3. opens (or comments on) a `[scraper-broken]` issue and dispatches the `Repair scraper` workflow, if `GITHUB_TOKEN` and `GITHUB_REPOSITORY` are set.
+## How the pieces fit
 
-A page that itself says there is no flight does not count as breakage. Nothing is merged automatically. The hook is described in [docs/repair.md](docs/repair.md).
+```mermaid
+flowchart LR
+  subgraph app [create_monitor]
+    Scheduler
+    Scrapers
+    Repository[ObservationRepository]
+    Detector[DealDetector]
+    Notifier[TelegramNotifier]
+    Health[HealthMonitor]
+  end
+  Scheduler --> Scrapers
+  Scheduler --> Repository
+  Scheduler --> Detector
+  Scheduler --> Notifier
+  Scheduler --> Health
+  Health --> Repository
+  Health --> Notifier
+```
+
+```mermaid
+flowchart TD
+  start[Pick the next due search] --> delay[Wait 20 to 45 seconds]
+  delay --> open[Open the site in Chromium]
+  open --> read[Read the price on the page]
+  read --> store[Store the observation]
+  store --> deal{At least 30 percent below the route average?}
+  deal -->|yes| telegram[Send Telegram]
+  deal -->|no| progress[Advance the focus date]
+  telegram --> progress
+  progress --> start
+```
+
+```mermaid
+flowchart TD
+  fare[Fare from the page] --> absurd{Inside the allowed cents range?}
+  absurd -->|no| drop[Discard it]
+  absurd -->|yes| history[Mean of the cheapest price per departure date]
+  history --> samples{At least 8 dates spanning 7 days?}
+  samples -->|no| target{At or below a configured cap?}
+  samples -->|yes| below{At least 30 percent below the mean?}
+  below -->|yes| dedupe{Same fingerprint already sent, unless another 5 percent and 3 hours?}
+  below -->|no| target
+  target -->|yes| dedupe
+  target -->|no| keep[Store only]
+  dedupe -->|new| send[Send one message per route]
+  dedupe -->|already sent| keep
+```
+
+```mermaid
+flowchart TD
+  result[Search result] --> kind{ok or no availability?}
+  kind -->|yes| reset[Reset the failure counter]
+  kind -->|no| count[Add one consecutive failure]
+  count --> threshold{Three failures in a row?}
+  threshold -->|no| wait[Try again later]
+  threshold -->|yes| incident[Write the incident and message the admin]
+  incident --> issue[Open a GitHub issue and dispatch Repair scraper]
+  issue --> review[Rafael reviews a fix pull request]
+  reset --> recovered{Was it broken?}
+  recovered -->|yes| notice[Message that the source recovered]
+```
 
 ## Docker
 
@@ -91,22 +146,20 @@ A page that itself says there is no flight does not count as breakage. Nothing i
 cp .env.example .env
 docker compose up -d --build
 docker compose logs -f
-docker compose run --rm monitor node --disable-warning=ExperimentalWarning dist/cli.js smoke google-flights
+docker compose run --rm monitor python -m flight_deals smoke google-flights
 ```
 
-There is also a systemd unit at `deploy/flight-deals.service` for running Node directly on the VM.
+There is also a systemd unit at `deploy/flight-deals.service`.
 
 ## What you need to do
 
 - Create the bot with @BotFather and fill in `.env`.
 - Bring up the VM (the guide covers Oracle Always Free Ampere) and leave port 22 open only to your IP. The monitor only makes outbound HTTPS calls.
 - Optional: a fine-grained PAT for this repository, with Issues and Actions read and write, for the repair hook.
-- Optional: caps in `config/routes.json`, shaped like `{ "origin": "GRU", "destination": "LIS", "targetCents": 250000 }`.
+- Optional: caps in `targets` in the route configuration.
 - Review any fix pull request. There is no auto-merge.
-- You do not need a flight-API account or an AI key for day-to-day running.
-
-Sites can block a datacenter IP and can change their HTML. The default pace is intentionally low. Use it to watch your own trip.
+- Protect `main` so changes arrive only through a pull request. The exact ruleset steps are in [docs/branch-protection.md](docs/branch-protection.md). This agent could not apply them with the available token.
 
 ## References
 
-The shape of the Google Flights `tfs` parameter follows the public layout documented by [fast-flights](https://github.com/AWeirdDev/flights) (MIT) and [fast-flights-ts](https://github.com/decocms/fast-flights-ts) (MIT). The encoder here is local; the license notice is in `NOTICE`. Alerting, storage, and health took [FareBot](https://github.com/nikosklms/FareBot) (MIT) as a behavior reference, without copying its code.
+The shape of the Google Flights `tfs` parameter follows the public layout documented by [fast-flights](https://github.com/AWeirdDev/flights) (MIT) and [fast-flights-ts](https://github.com/decocms/fast-flights-ts) (MIT). The encoder here is local; the license notice is in `NOTICE`.

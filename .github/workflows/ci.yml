@@ -1,8 +1,8 @@
 name: CI
 
 on:
-  push:
   pull_request:
+  push:
 
 jobs:
   check:
@@ -11,39 +11,38 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: astral-sh/setup-uv@v5
         with:
-          node-version-file: .node-version
-          cache: npm
-      - run: npm ci
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --frozen
       - run: git fetch origin main
-      - run: npx commitlint --from origin/main --to HEAD
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm test
-      - run: npm run build
+      - run: uv run python scripts/check_commit_range.py
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy flight_deals
+      - run: uv run python scripts/check_sorted.py
+      - run: uv run deptry flight_deals
+      - run: uv run vulture flight_deals --min-confidence 80
+      - run: uv run pytest
 
-  pr-title:
+  pull-request-title:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
     steps:
-      - uses: amannn/action-semantic-pull-request@v5
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
         with:
-          types: |
-            feat
-            fix
-            docs
-            style
-            refactor
-            perf
-            test
-            build
-            ci
-            chore
-            revert
-          requireScope: false
+          python-version: "3.13"
+      - run: uv sync --frozen
+      - run: uv run python scripts/check_commit_message.py
+        env:
+          COMMIT_TITLE: ${{ github.event.pull_request.title }}
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t flight-deals-monitor .
