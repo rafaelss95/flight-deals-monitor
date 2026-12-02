@@ -13,7 +13,7 @@ _PATTERN = re.compile(rf"^({'|'.join(_TYPES)})(\([a-z0-9-]+\))?!?: .+")
 def main() -> int:
     """Return 0 when every commit subject on this branch is valid."""
     output = subprocess.check_output(
-        ["git", "log", "--format=%s", "origin/main..HEAD"],  # noqa: S607
+        ["git", "log", "--no-merges", "--format=%s", "origin/main..HEAD"],  # noqa: S607
         text=True,
     )
     failed = [line for line in output.splitlines() if line and _PATTERN.match(line) is None]

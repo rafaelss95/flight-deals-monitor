@@ -8,12 +8,11 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 ENV UV_COMPILE_BYTECODE=1
 ENV UV_LINK_MODE=copy
 
-COPY pyproject.toml uv.lock ./
+COPY pyproject.toml uv.lock README.md ./
+COPY flight_deals ./flight_deals
 RUN uv sync --frozen --no-dev \
     && uv run playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
-
-COPY flight_deals ./flight_deals
 
 RUN mkdir -p /app/data
 VOLUME ["/app/data"]
