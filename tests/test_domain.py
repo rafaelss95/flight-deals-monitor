@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from flight_deals.configuration.airports import AirportCode, parse_airport_code
+from flight_deals.configuration.airports import AirportCode, parse_airport_code, resolve_airport
 from flight_deals.configuration.countries import Country
 from flight_deals.domain.dates import (
     add_days,
@@ -69,9 +69,12 @@ def test_dates_and_locale_month_names() -> None:
     assert span_days("2026-11-01T00:00:00+00:00", "2026-11-20T00:00:00+00:00") == 19
 
 
-def test_unknown_airport_is_rejected() -> None:
+def test_any_iata_code_is_a_route_endpoint() -> None:
     with pytest.raises(ConfigError):
-        parse_airport_code("ZZZ")
+        resolve_airport("NO")
+    extra = resolve_airport("NRT")
+    assert extra.code == "NRT"
+    assert extra.metro == "NRT"
     assert parse_airport_code("GRU") is AirportCode.GRU
 
 

@@ -95,11 +95,15 @@ class SmokeScope(StrEnum):
 class Source(StrEnum):
     """Sites the monitor can open."""
 
+    AIR_FRANCE_KLM = "air-france-klm"
     AZUL = "azul"
     GOL = "gol"
     GOOGLE_FLIGHTS = "google-flights"
+    IBERIA = "iberia"
     LATAM = "latam"
+    LUFTHANSA = "lufthansa"
     SKYSCANNER = "skyscanner"
+    TAP = "tap"
 
 
 def parse_command(value: str | None) -> Command | None:

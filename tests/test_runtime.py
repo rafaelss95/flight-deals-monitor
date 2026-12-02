@@ -42,7 +42,7 @@ def test_one_cycle_records_a_block_and_backs_off(tmp_path: object) -> None:
     settings = build_settings()
     repository = ObservationRepository.open(":memory:")
     notifier = TelegramNotifier(TelegramConfig(admin_chat_id=None, chat_id=None, token=None))
-    azul = create_scrapers(settings.country)[0]
+    azul = next(item for item in create_scrapers(settings.country) if item.source.value == "azul")
     monitor = Monitor(
         browser=BrowserPool(settings.browser, opener=lambda _settings: _Session()),
         detector=DealDetector(settings),

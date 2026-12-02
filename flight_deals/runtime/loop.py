@@ -136,26 +136,26 @@ def _candidates(monitor: Monitor, moment: datetime) -> list[DueCandidate]:
     for scraper in monitor.scrapers:
         for origin, destination in _pairs(monitor):
             progress = monitor.repository.get_progress(
-                scraper.source.value, origin.code.value, destination.code.value
+                scraper.source.value, origin.code, destination.code
             )
-            heat = monitor.repository.get_heat(origin.code.value, destination.code.value)
+            heat = monitor.repository.get_heat(origin.code, destination.code)
             hot = heat is not None and heat.hot_until is not None and heat.hot_until > now_text
             candidates.append(
                 DueCandidate(
-                    destination=destination.code.value,
+                    destination=destination.code,
                     focus_date=None if progress is None else progress.focus_date,
                     hot=hot,
                     next_due_at=None if progress is None else progress.next_due_at,
-                    origin=origin.code.value,
+                    origin=origin.code,
                     scraper_id=scraper.source.value,
                 ),
             )
-        if not scraper.covers_anywhere:
+        if not scraper.covers_anywhere or not monitor.routes.search_anywhere:
             continue
         for origin in monitor.routes.origins:
             progress = monitor.repository.get_progress(
                 scraper.source.value,
-                origin.code.value,
+                origin.code,
                 DestinationKind.ANYWHERE.value,
             )
             candidates.append(
@@ -164,7 +164,7 @@ def _candidates(monitor: Monitor, moment: datetime) -> list[DueCandidate]:
                     focus_date=None if progress is None else progress.focus_date,
                     hot=False,
                     next_due_at=None if progress is None else progress.next_due_at,
-                    origin=origin.code.value,
+                    origin=origin.code,
                     scraper_id=scraper.source.value,
                 ),
             )

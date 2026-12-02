@@ -1,6 +1,24 @@
 # Add a source
 
-Kayak and Decolar are not included. Add one subclass of `Scraper` and register it in `create_scrapers()`.
+Follow [coding-standards.md](coding-standards.md) for style. This page is only the scraper steps.
+
+Kayak and Decolar are not included. The current airline scrapers are Air France KLM, Azul, GOL, Iberia, LATAM, Lufthansa, and TAP, plus Google Flights and Skyscanner.
+
+## Steps
+
+1. Add a sorted member to `Source` in `flight_deals/domain/enums.py`.
+2. Add a subclass of `Scraper` or `SiteScraper` and register `new YourScraper(country)` in `create_scrapers()` in the same order as `Source`.
+3. Build a real search URL. `SiteScraper.search` opens it, classifies a block or a no-flight page, and parses only a card that shows the date, both airports, and a price.
+4. Set `covers_anywhere` only when the site has an anywhere or explore page. Store the place name the page prints. Do not guess an IATA code.
+5. Set `covers_flexible_dates` only when one visit returns many dates. Otherwise the scheduler steps one date at a time.
+6. Add the id to the choice list in `.github/workflows/repair-scraper.yml`, kept sorted.
+7. Add a parser or URL test. A fixture of real page text is the useful proof.
+
+`flight_deals/application.py` builds the process with constructor injection. Do not keep a module-level scraper instance.
+
+A datacenter IP often receives HTTP 403 or a captcha. That result is `blocked`. The health monitor counts it. It does not invent a price. Say that in the README source table when you add the site.
+
+## Shape
 
 ```python
 from flight_deals.configuration.countries import Country
@@ -24,7 +42,7 @@ class KayakScraper(Scraper):
 
     def search(self, request: SearchRequest, page: BrowserPage) -> ScrapeResult:
         """Open the search URL and return a fare only when the page shows it."""
-        _ = request, page
+        _ = request, page, self._country
         return ScrapeResult(
             detail="not implemented yet",
             fares=(),
@@ -33,17 +51,4 @@ class KayakScraper(Scraper):
         )
 ```
 
-`flight_deals/application.py` builds the process with constructor injection. Do not add a module-level scraper instance.
-
-Rules:
-
-- Add the source to the `Source` enum, members kept alphabetical, and a toggle in settings.
-- Set `covers_flexible_dates` only if one visit already returns several dates. The scheduler then steps `calendar_stride_days`. Otherwise it steps `date_stride_days`.
-- Set `covers_anywhere` only if the site has an anywhere or explore search. Record the place name the page shows. Do not invent an IATA code.
-- Pass each draft through `normalize_fare`. It rejects the fare if the cents do not match the displayed text.
-- Raise `ScraperBlockedError` for a captcha or a 403. Raise `ScraperParseError` when a price cannot be tied to a date. Return `ScrapeStatus.NO_AVAILABILITY` when the site says there is no flight.
-- The fare link is the search URL you opened.
-- Add the class to `create_scrapers()` in source order, and add the id to `.github/workflows/repair-scraper.yml`.
-- A parser test with a real snippet of page text is worth more than a selector with no proof.
-
-The shared card parser is `flight_deals/scrapers/itinerary.py`. Google explore cards are parsed in `flight_deals/scrapers/google_flights/explore.py` and keep the city name as the destination. Month names come from the country locale, not from a hardcoded list.
+`Source.KAYAK` in that sample is the member you add. It is not in the tree until you add it.

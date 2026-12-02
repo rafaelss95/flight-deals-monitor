@@ -1,4 +1,4 @@
-"""IATA codes the monitor accepts. A string that is not a member is rejected."""
+"""Known airports, plus a resolver for any other IATA code."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from flight_deals.errors import ConfigError
 
 
 class AirportCode(StrEnum):
-    """Airports this build knows. Maceio is intentionally absent."""
+    """Airports with a city, country, and metro in this catalog."""
 
     AJU = "AJU"
     AMS = "AMS"
@@ -65,13 +65,13 @@ class Airport:
     """One airport, including the metro used to skip same-city pairs."""
 
     city: str
-    code: AirportCode
-    country: Country
+    code: str
+    country: Country | None
     metro: str
 
 
 def _airport(city: str, code: AirportCode, country: Country, metro: str) -> Airport:
-    return Airport(city=city, code=code, country=country, metro=metro)
+    return Airport(city=city, code=str(code), country=country, metro=metro)
 
 
 AIRPORTS: dict[AirportCode, Airport] = {
@@ -123,28 +123,33 @@ AIRPORTS: dict[AirportCode, Airport] = {
     AirportCode.WAW: _airport("Warsaw", AirportCode.WAW, Country.POLAND, "WAW"),
 }
 
-ORIGINS: tuple[AirportCode, ...] = (
-    AirportCode.AJU,
-    AirportCode.BSB,
-    AirportCode.CGH,
-    AirportCode.GIG,
-    AirportCode.GRU,
-    AirportCode.SDU,
-    AirportCode.VCP,
-)
-
 DESTINATIONS_OF_INTEREST: tuple[AirportCode, ...] = tuple(AirportCode)
+
+_IATA_LENGTH = 3
+
+EXAMPLE_ORIGINS: tuple[str, ...] = ("AJU", "BSB", "CGH", "GIG", "GRU", "SDU", "VCP")
 
 
 def airport(code: AirportCode) -> Airport:
-    """Return the airport record for ``code``."""
+    """Return the catalog record for ``code``."""
     return AIRPORTS[code]
 
 
 def parse_airport_code(value: str) -> AirportCode:
-    """Return an airport code, or raise when ``value`` is not a member."""
+    """Return a catalog code, or raise when ``value`` is not in the catalog."""
     try:
         return AirportCode(value)
     except ValueError as error:
-        message = f"{value} is not a known airport code"
+        message = f"{value} is not in the airport catalog"
         raise ConfigError(message) from error
+
+
+def resolve_airport(code: str) -> Airport:
+    """Return a catalog airport, or a plain record for any other IATA code."""
+    if len(code) != _IATA_LENGTH or not code.isalpha() or not code.isupper():
+        message = f"{code} is not an IATA airport code"
+        raise ConfigError(message)
+    try:
+        return airport(AirportCode(code))
+    except ValueError:
+        return Airport(city=code, code=code, country=None, metro=code)

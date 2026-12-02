@@ -1,4 +1,4 @@
-"""Fail when JSON keys, enum members, or dataclass fields are out of order."""
+"""Fail when sortable lists, JSON keys, enum members, or dataclass fields are out of order."""
 
 from __future__ import annotations
 
@@ -12,7 +12,12 @@ _SKIP = {".venv", "coverage", "data", "dist"}
 
 def main() -> int:
     """Check the repository and return a process status."""
-    problems = _json_problems(Path()) + _python_problems(Path("flight_deals"))
+    problems = (
+        _json_problems(Path())
+        + _python_problems(Path("flight_deals"))
+        + _gitignore_problems(Path(".gitignore"))
+        + _readme_list_problems(Path("README.md"))
+    )
     if problems:
         sys.stdout.write("\n".join(problems) + "\n")
         return 1
@@ -96,6 +101,48 @@ def _is_dataclass(node: ast.ClassDef) -> bool:
         if isinstance(call, ast.Attribute) and call.attr == "dataclass":
             return True
     return False
+
+
+def _gitignore_problems(path: Path) -> list[str]:
+    entries = [
+        line
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    if entries != sorted(entries):
+        return [f"{path} entries are not sorted"]
+    return []
+
+
+def _readme_list_problems(path: Path) -> list[str]:
+    text = path.read_text(encoding="utf-8")
+    problems: list[str] = []
+    for name in ("example-origins", "sources"):
+        start = f"<!-- sort:{name} -->"
+        end = f"<!-- /sort:{name} -->"
+        if start not in text or end not in text:
+            problems.append(f"{path} is missing the {name} sort markers")
+            continue
+        body = text.split(start, 1)[1].split(end, 1)[0]
+        items = _readme_items(body)
+        if items != sorted(items):
+            problems.append(f"{path} {name} is not sorted: {', '.join(items)}")
+    return problems
+
+
+def _readme_items(body: str) -> list[str]:
+    items: list[str] = []
+    for line in body.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("- "):
+            items.append(stripped[2:].strip())
+            continue
+        if not stripped.startswith("|") or stripped.startswith(("| ---", "| Source")):
+            continue
+        cell = stripped.strip("|").split("|", 1)[0].strip()
+        if cell and cell != "Source":
+            items.append(cell)
+    return items
 
 
 if __name__ == "__main__":

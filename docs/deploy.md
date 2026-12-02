@@ -18,7 +18,7 @@ The monitor only needs outbound internet (HTTPS). Do not open any port besides S
 1. Create an account at [oraclecloud.com](https://www.oraclecloud.com/) and open the console for the region you want (Sao Paulo `sa-saopaulo-1` is usually the closest).
 2. Menu **Compute** → **Instances** → **Create instance**.
 3. Image: **Canonical Ubuntu 24.04**.
-4. Shape: **VM.Standard.A1.Flex** (Ampere, ARM). Always Free covers up to 4 OCPUs and 24 GB across the account. 1 OCPU and 6 GB are enough for one Chromium. If creation fails for lack of capacity, try another region or another time; the A1 quota is sometimes exhausted.
+4. Shape: **VM.Standard.A1.Flex** (Ampere, ARM). Always Free covers up to 4 OCPUs and 24 GB across the account. 1 OCPU and 6 GB are enough for one Chromium. If creation fails for lack of capacity, try another region or another time. The A1 quota is sometimes exhausted.
 5. Boot disk: 50 GB is enough. The Docker image with Chromium is a few gigabytes.
 6. Network: a VNIC with a public IP. On the security list (and the network security group, if you use one), allow inbound only on port 22, preferably limited to your IP. Outbound can stay open.
 7. Paste your public SSH key.

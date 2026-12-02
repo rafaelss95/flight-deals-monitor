@@ -8,11 +8,10 @@ Miles are out of scope for this version.
 
 Every price that is read becomes an observation in SQLite (`data/flight-deals.sqlite`), in cents, in the currency the page showed. The route average is the mean of the lowest price already seen on each departure date, over the last 180 days.
 
-A date becomes an alert when:
+A date becomes an alert when all of these hold:
 
-- at least 8 dates have been observed and the first and last observations are 7 or more days apart; and
-- the price is 30% or more below that average; or
-- the price is at or below a cap you set in `targets` inside `flight_deals/configuration/settings.py`.
+- at least 8 dates have been observed and the first and last observations are 7 or more days apart
+- the price is 30% or more below that average, or the price is at or below a cap you set in `targets` inside `flight_deals/configuration/settings.py`
 
 The same alert is not repeated. It is sent again only if the price drops another 5% and 3 hours have passed. One search sends at most 5 dates to Telegram.
 
@@ -20,9 +19,23 @@ An absurd price (below R$ 20 or above R$ 80,000, configurable) is discarded. The
 
 ## Routes and dates
 
-Origins stay AJU, GRU, CGH, VCP, BSB, GIG, and SDU. Maceio is excluded. Airport codes are the `AirportCode` enum. A string that is not a member fails at runtime when parsed.
+The monitor can watch any IATA airport to any other IATA airport. Set the lists in `flight_deals/configuration/airports.py` (`EXAMPLE_ORIGINS` and `DESTINATIONS_OF_INTEREST`) and `search_anywhere` in `build_routes()`. A code that is not in the catalog is still accepted. A catalog code also fills in the city and metro so pairs in the same metro are skipped.
 
-Google Flights and Skyscanner also search anywhere from each origin. Google Explore stores the city name the page shows (for example `Lisboa`), not a guessed IATA code, so those round-trip cards do not mix into a one-way airport average. The other airlines search the destinations of interest. Pairs in the same metro (GRU–CGH, GIG–SDU) are skipped.
+The example origins are the Aracaju, Sao Paulo, Brasilia, and Rio airports:
+
+<!-- sort:example-origins -->
+
+- AJU
+- BSB
+- CGH
+- GIG
+- GRU
+- SDU
+- VCP
+
+<!-- /sort:example-origins -->
+
+Google Flights and Skyscanner also search anywhere from each origin when `search_anywhere` is true. Google Explore stores the city name the page shows (for example `Lisboa`), not a guessed IATA code, so those round-trip cards do not mix into a one-way airport average. The other airlines search the destinations you listed. Same-metro pairs such as GRU with CGH, and GIG with SDU, are skipped.
 
 The window is the next 365 days, economy, 1 adult. Airline searches are one way. Google Explore reports the trip the page shows. Money and dates are formatted for the `Country` on the settings (Brazil: BRL, `pt-BR`).
 
@@ -34,17 +47,51 @@ One Chromium. There is a random wait of 20 to 45 seconds between searches, and t
 
 Each source is a subclass of `Scraper`. The process in `flight_deals/application.py` builds the repository, deal detector, Telegram notifier, health monitor, browser, and scheduler through constructors. There is no global singleton. To add Kayak or Decolar later, see [docs/adding-a-scraper.md](docs/adding-a-scraper.md).
 
-Checked on December 2, 2026, from a datacenter IP, before this Python port. The parsers and URLs are the same:
+Checked on December 2, 2026, from a datacenter IP. Airline sites often refuse that kind of address. The monitor records `blocked` and does not invent a price. Turn a source off with `enabled=False` in settings.
+
+<!-- sort:sources -->
 
 | Source | Result |
 | --- | --- |
-| Google Flights | Worked. GRU to REC, 61 dates with a visible price. The cheapest on that read was R$ 571 on Mar 30, 2027. |
-| Skyscanner | Blocked. HTTP 200 with the page "Are you a person or a robot?". |
-| LATAM | Blocked. HTTP 403, Access Denied. |
-| GOL | Blocked. HTTP 403, Access Denied (Akamai). |
+| Air France KLM | Not proven live. A datacenter IP may block the page. |
 | Azul | Blocked. HTTP 403, Access Denied (Akamai). |
+| GOL | Blocked. HTTP 403, Access Denied (Akamai). |
+| Google Flights | Worked. GRU to REC, 61 dates with a visible price. The cheapest on that read was R$ 571 on Mar 30, 2027. |
+| Iberia | Not proven live. A datacenter IP may block the page. |
+| LATAM | Blocked. HTTP 403, Access Denied. |
+| Lufthansa | Not proven live. A datacenter IP may block the page. |
+| Skyscanner | Blocked. HTTP 200 with the page "Are you a person or a robot?". |
+| TAP | Not proven live. A datacenter IP may block the page. |
 
-The four blocked sources have a search URL and a card parser. On that IP the fare page never rendered, so the parser was not proven live. If the VM is refused too, the monitor marks the source broken and does not invent a price. Turn a source off with `enabled=False` in settings.
+<!-- /sort:sources -->
+
+## Example Telegram messages
+
+These values are fictional. `flight_deals/alerts/examples.py` renders them with the same formatters the notifier uses. The date and currency follow the Brazil locale.
+
+### Deal alert
+
+```text
+Deal · Google Flights
+GRU → LIS
+
+• 15 de jun. de 2027: R$ 1.800,00 (40% below the average of R$ 3.000,00)
+  Nonstop · Example Air
+  https://example.test/flights/gru-lis
+
+2 other dates on this route are also on sale.
+```
+
+### Admin alert
+
+```text
+Broken source: Azul
+Consecutive failures: 3
+Status: blocked
+Detail: HTTP 403
+Incident: example-2026-12-02-azul
+No price was invented. If GitHub is configured, an issue was opened for a coding agent. Merging stays manual.
+```
 
 ## Commands
 
@@ -66,7 +113,7 @@ uv run python -m flight_deals
 
 ## Checks
 
-Ruff lints with `select = ["ALL"]` and formats the code. The ignores in `pyproject.toml` are the ones that fight the formatter, `from __future__ import annotations`, site punctuation, schedule jitter, and collaborator parameter lists. mypy runs in strict mode. pytest fails under 90% coverage. deptry checks dependencies and vulture checks dead code. A script checks that JSON keys, enum members, and dataclass fields are sorted. Commit subjects and pull request titles are Conventional Commits. `chore` is not allowed. pre-commit runs the same checks.
+Contributor rules are in [docs/coding-standards.md](docs/coding-standards.md). Ruff, mypy, pytest, deptry, vulture, and `scripts/check_sorted.py` enforce them. pre-commit runs the same checks.
 
 ## Telegram and repair
 

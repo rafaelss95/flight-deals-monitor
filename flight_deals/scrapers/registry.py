@@ -7,17 +7,27 @@ from flight_deals.configuration.settings import ScraperToggle
 from flight_deals.domain.enums import Source
 from flight_deals.scrapers.airlines import AzulScraper, GolScraper, LatamScraper, SkyscannerScraper
 from flight_deals.scrapers.base import Scraper
+from flight_deals.scrapers.carriers import (
+    AirFranceKlmScraper,
+    IberiaScraper,
+    LufthansaScraper,
+    TapScraper,
+)
 from flight_deals.scrapers.google_flights.scraper import GoogleFlightsScraper
 
 
 def create_scrapers(country: Country) -> tuple[Scraper, ...]:
     """Return one scraper per site, in source order."""
     return (
+        AirFranceKlmScraper(country),
         AzulScraper(country),
         GolScraper(country),
         GoogleFlightsScraper(country),
+        IberiaScraper(country),
         LatamScraper(country),
+        LufthansaScraper(country),
         SkyscannerScraper(country),
+        TapScraper(country),
     )
 
 

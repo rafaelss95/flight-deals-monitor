@@ -6,10 +6,9 @@ from dataclasses import dataclass
 
 from flight_deals.configuration.airports import (
     DESTINATIONS_OF_INTEREST,
-    ORIGINS,
+    EXAMPLE_ORIGINS,
     Airport,
-    AirportCode,
-    airport,
+    resolve_airport,
 )
 from flight_deals.configuration.countries import Country
 from flight_deals.domain.enums import Cabin, Source
@@ -75,8 +74,8 @@ class SmokeSettings:
     """The route used by the smoke command."""
 
     days_ahead: int
-    destination: AirportCode
-    origin: AirportCode
+    destination: str
+    origin: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,10 +94,11 @@ class Settings:
 
 @dataclass(frozen=True, slots=True)
 class RouteConfiguration:
-    """Origins, destinations of interest, and optional caps."""
+    """Origins, destinations, anywhere searches, and optional caps."""
 
     destinations_of_interest: tuple[Airport, ...]
     origins: tuple[Airport, ...]
+    search_anywhere: bool
     targets: tuple[TargetPrice, ...]
 
 
@@ -138,16 +138,19 @@ def build_settings() -> Settings:
                 time_zone="America/Sao_Paulo",
             ),
             scrapers={source: ScraperToggle(enabled=True) for source in Source},
-            smoke=SmokeSettings(days_ahead=90, destination=AirportCode.REC, origin=AirportCode.GRU),
+            smoke=SmokeSettings(days_ahead=90, destination="REC", origin="GRU"),
         ),
     )
 
 
 def build_routes() -> RouteConfiguration:
-    """Return origins, destinations of interest, and the empty cap list."""
+    """Return the example route list. Edit the tuples to watch other airports."""
     return RouteConfiguration(
-        destinations_of_interest=tuple(airport(code) for code in DESTINATIONS_OF_INTEREST),
-        origins=tuple(airport(code) for code in ORIGINS),
+        destinations_of_interest=tuple(
+            resolve_airport(str(code)) for code in DESTINATIONS_OF_INTEREST
+        ),
+        origins=tuple(resolve_airport(code) for code in EXAMPLE_ORIGINS),
+        search_anywhere=True,
         targets=(),
     )
 

@@ -71,6 +71,68 @@ def gol_url(request: SearchRequest) -> str:
     return f"https://www.voegol.com.br/itineraries?{query}"
 
 
+def tap_url(request: SearchRequest) -> str:
+    """Return a TAP one-way URL."""
+    query = urlencode(
+        {
+            "adt": str(request.adults),
+            "chd": _CHILD_COUNT,
+            "departureDate": request.focus_date,
+            "destination": request.destination or "",
+            "inf": _INFANT_COUNT,
+            "language": "pt",
+            "market": "BR",
+            "origin": request.origin,
+            "tripType": "OW",
+        },
+    )
+    return f"https://booking.flytap.com/booking/flights?{query}"
+
+
+def iberia_url(request: SearchRequest) -> str:
+    """Return an Iberia one-way URL."""
+    query = urlencode(
+        {
+            "adt": str(request.adults),
+            "begindate": request.focus_date,
+            "chd": _CHILD_COUNT,
+            "from": request.origin,
+            "inf": _INFANT_COUNT,
+            "market": "BR",
+            "to": request.destination or "",
+            "triptype": "OW",
+        },
+    )
+    return f"https://www.iberia.com/web/book-a-flight/?{query}"
+
+
+def lufthansa_url(request: SearchRequest) -> str:
+    """Return a Lufthansa one-way URL."""
+    query = urlencode(
+        {
+            "Adult": str(request.adults),
+            "DepartureDate": request.focus_date,
+            "Destination": request.destination or "",
+            "Origin": request.origin,
+        },
+    )
+    return f"https://www.lufthansa.com/br/en/flight-search?{query}"
+
+
+def air_france_klm_url(request: SearchRequest) -> str:
+    """Return an Air France KLM group one-way URL."""
+    date = request.focus_date.replace("-", "")
+    destination = request.destination or ""
+    query = urlencode(
+        {
+            "cabinClass": "ECONOMY",
+            "connections": f"{request.origin}:A:{date}>{destination}:A",
+            "pax": f"{request.adults}:0:0:0:0:0:0:0",
+        },
+    )
+    return f"https://wwws.airfrance.com.br/search/offers?{query}"
+
+
 def azul_url(request: SearchRequest) -> str:
     """Return an Azul one-way URL."""
     year, month, day = request.focus_date.split("-")

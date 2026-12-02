@@ -1,7 +1,7 @@
 [project]
 name = "flight-deals-monitor"
 version = "0.1.0"
-description = "Self-hosted flight deal monitor. Reads the price the sites show; does not use a paid flight API."
+description = "Self-hosted flight deal monitor. Reads the price the sites show and does not use a paid flight API."
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [

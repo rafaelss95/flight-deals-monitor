@@ -18,7 +18,16 @@ from flight_deals.scrapers.itinerary import parse_itinerary_fares
 from flight_deals.scrapers.page import PageView
 from flight_deals.scrapers.page_signals import classify_page
 from flight_deals.scrapers.registry import create_scrapers, enabled_scrapers
-from flight_deals.scrapers.urls import azul_url, gol_url, latam_url, skyscanner_url
+from flight_deals.scrapers.urls import (
+    air_france_klm_url,
+    azul_url,
+    gol_url,
+    iberia_url,
+    latam_url,
+    lufthansa_url,
+    skyscanner_url,
+    tap_url,
+)
 
 _PAGE = """
 17 resultados encontrados.
@@ -150,6 +159,24 @@ def test_page_signals_and_urls() -> None:
     assert "oferta-voos" in latam_url(request)
     assert "voegol" in gol_url(request)
     assert "voeazul" in azul_url(request)
+    assert "flytap" in tap_url(request)
+    assert "iberia" in iberia_url(request)
+    assert "lufthansa" in lufthansa_url(request)
+    assert "airfrance" in air_france_klm_url(request)
+    from flight_deals.scrapers.carriers import (
+        AirFranceKlmScraper,
+        IberiaScraper,
+        LufthansaScraper,
+        TapScraper,
+    )
+
+    for scraper in (
+        AirFranceKlmScraper(Country.BRAZIL),
+        IberiaScraper(Country.BRAZIL),
+        LufthansaScraper(Country.BRAZIL),
+        TapScraper(Country.BRAZIL),
+    ):
+        assert request.origin in scraper.url(request)
 
 
 class _FakePage:
@@ -178,6 +205,16 @@ def test_google_scraper_reports_blocked_and_empty() -> None:
     )
     assert empty.status is ScrapeStatus.EMPTY
     scrapers = create_scrapers(Country.BRAZIL)
-    assert len(scrapers) == 5
+    assert [item.source.value for item in scrapers] == [
+        "air-france-klm",
+        "azul",
+        "gol",
+        "google-flights",
+        "iberia",
+        "latam",
+        "lufthansa",
+        "skyscanner",
+        "tap",
+    ]
     flags = build_settings().scrapers
-    assert len(enabled_scrapers(scrapers, flags)) == 5
+    assert len(enabled_scrapers(scrapers, flags)) == 9

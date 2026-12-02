@@ -77,7 +77,7 @@ def _format_one(deal: DealLine, country: Country) -> str:
     airlines = ", ".join(deal.fare.airlines) if deal.fare.airlines else "airline not shown"
     return "\n".join(
         (
-            f"• {format_trip_date(deal.fare.depart_date, country)} — {price}{comparison}",
+            f"• {format_trip_date(deal.fare.depart_date, country)}: {price}{comparison}",
             f"  {_stops(deal.fare.stops)} · {airlines}",
             f"  {deal.fare.url}",
         ),
@@ -94,7 +94,7 @@ def _comparison(decision: DealDecision, price_cents: int, country: Country) -> s
         parts.append(f"under the cap of {format_money(decision.target_cents, country)}")
     if not parts:
         return ""
-    return f" ({'; '.join(parts)})"
+    return f" ({' and '.join(parts)})"
 
 
 def _stops(stops: int | None) -> str:
