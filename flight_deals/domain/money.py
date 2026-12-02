@@ -13,6 +13,10 @@ from flight_deals.configuration.countries import Country, country_profile
 _CENTS_PER_UNIT = 100
 _THOUSANDS_OR_PLAIN = r"(\d{1,3}(?:\.\d{3})+|\d+)"
 _DISPLAYED_REAL = re.compile(rf"R\$\s*{_THOUSANDS_OR_PLAIN}(?:,(\d{{2}}))?", re.UNICODE)
+_DISPLAYED_MILES = re.compile(
+    rf"(?<!\d){_THOUSANDS_OR_PLAIN}\s+(?:milhas|miles|pontos|points)\b",
+    re.IGNORECASE,
+)
 _WHOLE_REAL = re.compile(rf"^{_THOUSANDS_OR_PLAIN}(?:,(\d{{2}}))?$", re.UNICODE)
 _FRACTION_DIGITS = 2
 
@@ -77,6 +81,21 @@ def parse_whole_amount(text: str, country: Country) -> ParsedAmount | None:
             return None
         case _ as unreachable:
             assert_never(unreachable)
+
+
+def parse_displayed_miles(text: str) -> ParsedAmount | None:
+    """Read a mile or point total only when the page names that unit."""
+    match = _DISPLAYED_MILES.search(text.replace("\u00a0", " "))
+    if match is None:
+        return None
+    digits = match.group(1).replace(".", "").replace(" ", "")
+    if not digits.isdigit():
+        return None
+    amount = int(digits)
+    if amount <= 0:
+        return None
+    displayed = " ".join(match.group(0).split())
+    return ParsedAmount(cents=amount, displayed=displayed)
 
 
 def format_money(cents: int, country: Country) -> str:

@@ -17,7 +17,7 @@ from flight_deals.database.repository import HeatRow, ObservationRepository
 from flight_deals.deals.dedupe import PriorAlert, is_new_alert
 from flight_deals.deals.detect import DealDecision, DealReason
 from flight_deals.deals.detector import DealDetector
-from flight_deals.domain.enums import Cabin, Currency, ScrapeStatus, Source
+from flight_deals.domain.enums import Cabin, Currency, FareKind, ScrapeStatus, Source, TripKind
 from flight_deals.domain.normalize import normalize_fare
 from flight_deals.domain.types import FareDraft, NormalizedFare, ScrapeResult, TargetPrice
 from flight_deals.errors import ConfigError
@@ -201,10 +201,13 @@ def _search(destination: str | None) -> object:
         cabin=Cabin.ECONOMY,
         currency=Currency.BRL,
         destination=destination,
+        fare_kind=FareKind.CASH,
         focus_date="2027-03-16",
         locale="pt-BR",
         observed_at=datetime(2026, 12, 2, tzinfo=UTC),
         origin="GRU",
+        return_date=None,
+        trip=TripKind.ONE_WAY,
         window_end="2027-12-01",
         window_start="2026-12-03",
     )
@@ -218,6 +221,7 @@ def _fare() -> NormalizedFare:
             depart_date="2027-03-16",
             destination="REC",
             displayed_price="R$ 588",
+            fare_kind=FareKind.CASH,
             observed_at="2026-12-02T00:00:00+00:00",
             origin="GRU",
             price_cents=58_800,

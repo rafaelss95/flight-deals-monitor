@@ -4,7 +4,15 @@ from datetime import UTC, datetime
 
 from flight_deals.configuration.countries import Country
 from flight_deals.configuration.settings import build_settings
-from flight_deals.domain.enums import Cabin, Currency, PageSignal, ScrapeStatus, Source
+from flight_deals.domain.enums import (
+    Cabin,
+    Currency,
+    FareKind,
+    PageSignal,
+    ScrapeStatus,
+    Source,
+    TripKind,
+)
 from flight_deals.domain.types import SearchRequest
 from flight_deals.scrapers.google_flights.cells import CalendarCell
 from flight_deals.scrapers.google_flights.encode import encode_tfs
@@ -56,10 +64,13 @@ def _request(destination: str | None = "REC") -> SearchRequest:
         cabin=Cabin.ECONOMY,
         currency=Currency.BRL,
         destination=destination,
+        fare_kind=FareKind.CASH,
         focus_date="2027-03-16",
         locale="pt-BR",
         observed_at=datetime(2026, 12, 2, 12, tzinfo=UTC),
         origin="GRU",
+        return_date=None,
+        trip=TripKind.ONE_WAY,
         window_end="2027-12-01",
         window_start="2026-12-03",
     )
@@ -218,3 +229,100 @@ def test_google_scraper_reports_blocked_and_empty() -> None:
     ]
     flags = build_settings().scrapers
     assert len(enabled_scrapers(scrapers, flags)) == 9
+
+
+def test_round_trip_and_miles_urls_keep_the_dates_the_page_must_show() -> None:
+    request = _request()
+    request = SearchRequest(
+        adults=request.adults,
+        cabin=request.cabin,
+        currency=Currency.MILES,
+        destination=request.destination,
+        fare_kind=FareKind.MILES,
+        focus_date=request.focus_date,
+        locale=request.locale,
+        observed_at=request.observed_at,
+        origin=request.origin,
+        return_date="2027-03-23",
+        trip=TripKind.ROUND_TRIP,
+        window_end=request.window_end,
+        window_start=request.window_start,
+    )
+    assert "trip=RT" in latam_url(request)
+    assert "redemption=true" in latam_url(request)
+    assert "returnDate=2027-03-23" in gol_url(request)
+    assert "c%5B1%5D" in azul_url(request) or "c[1]" in azul_url(request)
+    assert "270323" in skyscanner_url(request)
+    assert "ReturnDate=2027-03-23" in lufthansa_url(request)
+    assert "enddate=2027-03-23" in iberia_url(request)
+    assert "returnDate=2027-03-23" in tap_url(request)
+    assert "20270323" in air_france_klm_url(request)
+    outbound = encode_tfs(adults=1, destination="REC", focus_date="2027-03-16", origin="GRU")
+    both = encode_tfs(
+        adults=1,
+        destination="REC",
+        focus_date="2027-03-16",
+        origin="GRU",
+        return_date="2027-03-23",
+    )
+    assert outbound != both
+    text = "dia 2027-03-16\n14:10 – 17:15 Azul 3h 5 min GRU–REC Sem escalas 12.345 milhas\n"
+    fares = parse_itinerary_fares(
+        country=Country.BRAZIL,
+        depart_date="2027-03-16",
+        destination="REC",
+        fare_kind=FareKind.MILES,
+        observed_at="2026-12-02T12:00:00+00:00",
+        origin="GRU",
+        return_date="2027-03-23",
+        source=Source.LATAM,
+        text=text,
+        url="https://example.test",
+    )
+    assert fares and fares[0].price_cents == 12_345
+    assert fares[0].fare_kind is FareKind.MILES
+    from flight_deals.scrapers.airlines import LatamScraper
+    from flight_deals.scrapers.page import BrowserPage
+
+    class _Page:
+        def capture(self, url: str, *, open_calendar: bool) -> PageView:
+            _ = url, open_calendar
+            return PageView(
+                body_text=(
+                    "dia 2027-03-16 volta 2027-03-23\n"
+                    "14:10 – 17:15 Azul 3h 5 min GRU–REC Sem escalas R$ 588\n"
+                ),
+                calendar=(),
+                html="",
+                status=200,
+                title="LATAM",
+            )
+
+    cash = SearchRequest(
+        adults=request.adults,
+        cabin=request.cabin,
+        currency=Currency.BRL,
+        destination=request.destination,
+        fare_kind=FareKind.CASH,
+        focus_date=request.focus_date,
+        locale=request.locale,
+        observed_at=request.observed_at,
+        origin=request.origin,
+        return_date=request.return_date,
+        trip=TripKind.ROUND_TRIP,
+        window_end=request.window_end,
+        window_start=request.window_start,
+    )
+    page: BrowserPage = _Page()
+    result = LatamScraper(Country.BRAZIL).search(cash, page)
+    assert result.fares and result.fares[0].return_date == "2027-03-23"
+    assert (
+        collect_google_fares(
+            body_text="GRU REC 12.345 milhas 2027-03-16",
+            cells=(),
+            country=Country.BRAZIL,
+            observed_at="2026-12-02T12:00:00+00:00",
+            request=request,
+        )
+        == []
+    )

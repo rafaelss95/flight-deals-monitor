@@ -12,10 +12,11 @@ from flight_deals.database.repository import ObservationRepository
 from flight_deals.deals.dedupe import deal_fingerprint
 from flight_deals.deals.detector import DealDetector
 from flight_deals.domain.dates import as_utc_text
-from flight_deals.domain.enums import LogLevel, ScrapeStatus
+from flight_deals.domain.enums import FareKind, LogLevel, ScrapeStatus
 from flight_deals.domain.normalize import cheapest_per_date, split_absurd
 from flight_deals.domain.routes import find_target
 from flight_deals.domain.types import NormalizedFare, ScrapeResult, TargetPrice
+from flight_deals.domain.wording import counted
 from flight_deals.errors import NotifierError
 from flight_deals.log_event import log_event
 
@@ -71,20 +72,30 @@ def _assess(
 ) -> tuple[ScrapeStatus, str, tuple[NormalizedFare, ...]]:
     if result.status != ScrapeStatus.OK:
         return result.status, result.detail, ()
-    sane, absurd_count = split_absurd(
-        cheapest_per_date(result.fares),
-        settings.deal.absurd_minimum_cents,
-        settings.deal.absurd_maximum_cents,
-    )
+    ranked = cheapest_per_date(result.fares)
+    minimum, maximum = _bounds(ranked, settings)
+    sane, absurd_count = split_absurd(ranked, minimum, maximum)
     if not sane:
         if absurd_count > 0:
-            detail = f"{absurd_count} prices were outside the accepted range. None were stored."
+            detail = f"{_priced(absurd_count)} outside the accepted range and not stored."
             return ScrapeStatus.ABSURD, detail, ()
         return ScrapeStatus.EMPTY, result.detail, ()
     detail = result.detail
     if absurd_count > 0:
-        detail = f"{result.detail} {absurd_count} absurd prices were ignored."
+        detail = f"{result.detail} {_priced(absurd_count)} ignored as absurd."
     return ScrapeStatus.OK, detail, tuple(sane)
+
+
+def _bounds(fares: list[NormalizedFare], settings: Settings) -> tuple[int, int]:
+    if fares and all(fare.fare_kind == FareKind.MILES for fare in fares):
+        return settings.deal.absurd_minimum_miles, settings.deal.absurd_maximum_miles
+    return settings.deal.absurd_minimum_cents, settings.deal.absurd_maximum_cents
+
+
+def _priced(count: int) -> str:
+    if count == 1:
+        return "1 price was"
+    return f"{counted(count, 'price', 'prices')} were"
 
 
 def _alert(

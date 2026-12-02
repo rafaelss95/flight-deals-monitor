@@ -14,7 +14,7 @@ from flight_deals.configuration.countries import Country
 from flight_deals.configuration.settings import BrowserSettings, build_routes, build_settings
 from flight_deals.database.repository import ObservationRepository
 from flight_deals.deals.detector import DealDetector
-from flight_deals.domain.enums import ScrapeStatus
+from flight_deals.domain.enums import FareKind, ScrapeStatus, TripKind
 from flight_deals.domain.routes import build_route_pairs
 from flight_deals.errors import NotifierError
 from flight_deals.health.monitor import HealthMonitor
@@ -59,6 +59,52 @@ def test_one_cycle_records_a_block_and_backs_off(tmp_path: object) -> None:
     repository.close()
 
 
+def test_a_miles_round_trip_is_searched_without_marking_cash_health(tmp_path: object) -> None:
+    from pathlib import Path
+
+    assert isinstance(tmp_path, Path)
+    from flight_deals.configuration.watch import WatchPreferences
+    from flight_deals.domain.enums import Currency, FareKind, TripKind
+
+    settings = build_settings()
+    repository = ObservationRepository.open(":memory:")
+    repository.save_watch(
+        WatchPreferences(
+            anywhere=False,
+            dates=(),
+            destinations=("REC",),
+            enabled_sources=("azul",),
+            fare_kinds=(FareKind.MILES.value,),
+            months=(),
+            origins=("GRU",),
+            trip=TripKind.ROUND_TRIP,
+        ),
+    )
+    notifier = TelegramNotifier(TelegramConfig(admin_chat_id=None, chat_id=None, token=None))
+    azul = next(item for item in create_scrapers(settings.country) if item.source.value == "azul")
+    monitor = Monitor(
+        browser=BrowserPool(settings.browser, opener=lambda _settings: _Session()),
+        detector=DealDetector(settings),
+        health=HealthMonitor(repository, notifier, settings, {"INCIDENT_DIR": str(tmp_path)}),
+        notifier=notifier,
+        repository=repository,
+        routes=build_routes(),
+        scrapers=(azul,),
+        settings=settings,
+    )
+    assert run_cycle(monitor, None, lambda: True) == "azul"
+    assert repository.get_health("azul").consecutive_failures == 1
+    from flight_deals.domain.enums import ScrapeStatus
+    from flight_deals.runtime.loop import _counts_for_health, _currency, _return_date
+
+    assert _return_date(TripKind.ONE_WAY, "2027-06-01", "2027-08-01") is None
+    assert _return_date(TripKind.ROUND_TRIP, "2027-06-01", "2027-06-03") == "2027-06-03"
+    assert _currency(settings, FareKind.MILES) is Currency.MILES
+    assert _counts_for_health(FareKind.MILES, ScrapeStatus.EMPTY) is False
+    assert _counts_for_health(FareKind.CASH, ScrapeStatus.OK) is True
+    repository.close()
+
+
 def test_route_pairs_skip_the_same_metro() -> None:
     routes = build_routes()
     pairs = build_route_pairs(routes.origins, routes.destinations_of_interest)
@@ -89,10 +135,13 @@ def test_latam_reads_a_card() -> None:
             cabin=Cabin.ECONOMY,
             currency=Currency.BRL,
             destination="REC",
+            fare_kind=FareKind.CASH,
             focus_date="2027-03-16",
             locale="pt-BR",
             observed_at=moment_type(2026, 12, 2, tzinfo=UTC),
             origin="GRU",
+            return_date=None,
+            trip=TripKind.ONE_WAY,
             window_end="2027-12-01",
             window_start="2026-12-03",
         ),

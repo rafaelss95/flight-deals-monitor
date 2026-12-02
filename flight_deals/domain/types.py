@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from flight_deals.domain.enums import Cabin, Currency, ScrapeStatus, Source
+from flight_deals.domain.enums import Cabin, Currency, FareKind, ScrapeStatus, Source, TripKind
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,6 +18,7 @@ class NormalizedFare:
     depart_date: str
     destination: str
     displayed_price: str
+    fare_kind: FareKind
     observed_at: str
     origin: str
     price_cents: int
@@ -45,10 +46,13 @@ class SearchRequest:
     cabin: Cabin
     currency: Currency
     destination: str | None
+    fare_kind: FareKind
     focus_date: str
     locale: str
     observed_at: datetime
     origin: str
+    return_date: str | None
+    trip: TripKind
     window_end: str
     window_start: str
 
@@ -71,6 +75,7 @@ class FareDraft:
     depart_date: str
     destination: str
     displayed_price: str
+    fare_kind: FareKind
     observed_at: str
     origin: str
     price_cents: int

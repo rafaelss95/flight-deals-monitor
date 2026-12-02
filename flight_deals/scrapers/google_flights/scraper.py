@@ -6,6 +6,7 @@ from flight_deals.configuration.countries import Country
 from flight_deals.domain.dates import as_utc_text
 from flight_deals.domain.enums import PageSignal, ScrapeStatus, Source
 from flight_deals.domain.types import ScrapeResult, SearchRequest
+from flight_deals.domain.wording import counted
 from flight_deals.errors import ScraperBlockedError, ScraperParseError
 from flight_deals.scrapers.base import Scraper
 from flight_deals.scrapers.google_flights.encode import google_flights_url
@@ -54,6 +55,7 @@ class GoogleFlightsScraper(Scraper):
             request.focus_date,
             request.adults,
             self._country,
+            return_date=request.return_date,
         )
         view = page.capture(url, open_calendar=True)
         try:
@@ -76,7 +78,7 @@ class GoogleFlightsScraper(Scraper):
             url=url,
         )
         if fares:
-            detail = f"{len(fares)} destinations with a visible price."
+            detail = f"{counted(len(fares), 'destination', 'destinations')} with a visible price."
             return ScrapeResult(
                 detail=detail, fares=tuple(fares), html_snapshot=None, status=ScrapeStatus.OK
             )
@@ -100,7 +102,7 @@ class GoogleFlightsScraper(Scraper):
             request=request,
         )
         if fares:
-            detail = f"{len(fares)} dates with a visible price."
+            detail = f"{counted(len(fares), 'date', 'dates')} with a visible price."
             return ScrapeResult(
                 detail=detail, fares=tuple(fares), html_snapshot=None, status=ScrapeStatus.OK
             )

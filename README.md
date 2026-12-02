@@ -2,7 +2,7 @@
 
 Self-hosted monitor that looks for cheap flights between the airports you list. It opens the site, reads the price on the screen, and sends a Telegram message when the fare is about 30% below the average it has learned. It does not use a paid flight API and does not spend AI tokens in normal operation.
 
-Miles are out of scope for this version.
+Cash and miles are searched separately. A mile total is stored only when the page prints the number next to miles or points. It is not converted into money.
 
 ## What counts as a deal
 
@@ -105,7 +105,7 @@ JFK → LHR
   Nonstop · Example Air
   https://example.test/flights/jfk-lhr
 
-1 other dates on this route are also on sale.
+1 other date on this route is also on sale.
 ```
 
 ### Admin alert
@@ -151,12 +151,13 @@ Send these commands in the deal chat:
 - `/origins add GRU` and `/origins remove GRU`
 - `/destinations add LIS` and `/destinations remove LIS`
 - `/anywhere on` and `/anywhere off`
-- `/trip one-way` and `/trip round-trip`
+- `/trip one-way` and `/trip round-trip` (the return is 7 days after departure)
+- `/fare miles off` and `/fare cash on`
 - `/months 2027-06 2027-07` and `/months clear`
 - `/dates 2027-06-15` and `/dates clear`
 - `/sources` and `/source azul off`
 
-Round trip is saved. Scrapers still open one-way pages and only store a return fare when the page shows one.
+Round trip opens a return 7 days after departure. The stored fare keeps that return date only when the page shows it. Miles stay on unless you send `/fare miles off`.
 
 Copy `.env.example` to `.env`. Docker Compose loads that file. These variables are sorted:
 

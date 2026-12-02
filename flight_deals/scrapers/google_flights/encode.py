@@ -22,6 +22,7 @@ _FIELD_TRIP = 19
 _PASSENGER_ADULT = 1
 _SEAT_ECONOMY = 1
 _TRIP_ONE_WAY = 2
+_TRIP_ROUND = 1
 _VARINT_CONTINUATION = 0x80
 _VARINT_MASK = 0x7F
 _WIRE_LENGTH = 2
@@ -34,9 +35,17 @@ def google_flights_url(
     focus_date: str,
     adults: int,
     country: Country,
+    *,
+    return_date: str | None = None,
 ) -> str:
-    """Return a one-way Google Flights search URL for ``country``."""
-    token = encode_tfs(adults=adults, destination=destination, focus_date=focus_date, origin=origin)
+    """Return a Google Flights search URL for ``country``."""
+    token = encode_tfs(
+        adults=adults,
+        destination=destination,
+        focus_date=focus_date,
+        origin=origin,
+        return_date=return_date,
+    )
     profile = country_profile(country)
     query = urlencode(
         {
@@ -49,13 +58,24 @@ def google_flights_url(
     return f"https://www.google.com/travel/flights/search?{query}"
 
 
-def encode_tfs(*, adults: int, destination: str, focus_date: str, origin: str) -> str:
-    """Encode one adult economy one-way search."""
+def encode_tfs(
+    *,
+    adults: int,
+    destination: str,
+    focus_date: str,
+    origin: str,
+    return_date: str | None = None,
+) -> str:
+    """Encode one adult economy search. A return date makes it round trip."""
     payload = bytearray()
     _write_submessage(payload, _FIELD_FLIGHT, _flight_data(focus_date, origin, destination))
+    trip = _TRIP_ONE_WAY
+    if return_date is not None:
+        _write_submessage(payload, _FIELD_FLIGHT, _flight_data(return_date, destination, origin))
+        trip = _TRIP_ROUND
     _write_packed(payload, _FIELD_PASSENGERS, [_PASSENGER_ADULT] * adults)
     _write_varint_field(payload, _FIELD_SEAT, _SEAT_ECONOMY)
-    _write_varint_field(payload, _FIELD_TRIP, _TRIP_ONE_WAY)
+    _write_varint_field(payload, _FIELD_TRIP, trip)
     return base64.b64encode(payload).decode("ascii")
 
 

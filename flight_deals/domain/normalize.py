@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 import re
+from typing import assert_never
 
 from flight_deals.configuration.countries import Country, country_profile
 from flight_deals.domain.dates import is_iso_date
-from flight_deals.domain.enums import Cabin
-from flight_deals.domain.money import parse_displayed_amount, parse_whole_amount
+from flight_deals.domain.enums import Cabin, Currency, FareKind
+from flight_deals.domain.money import (
+    ParsedAmount,
+    parse_displayed_amount,
+    parse_displayed_miles,
+    parse_whole_amount,
+)
 from flight_deals.domain.types import FareDraft, NormalizedFare
 
 _IATA = re.compile(r"^[A-Z]{3}$")
@@ -20,10 +26,7 @@ def normalize_fare(draft: FareDraft, *, cabin: Cabin, country: Country) -> Norma
     """Return a fare when every field is present and the price text matches."""
     if not _acceptable(draft, country):
         return None
-    parsed = parse_displayed_amount(draft.displayed_price, country) or parse_whole_amount(
-        draft.displayed_price,
-        country,
-    )
+    parsed = _parsed_amount(draft, country)
     if parsed is None or parsed.cents != draft.price_cents:
         return None
     airlines = tuple(airline.strip() for airline in draft.airlines if airline.strip())
@@ -34,6 +37,7 @@ def normalize_fare(draft: FareDraft, *, cabin: Cabin, country: Country) -> Norma
         depart_date=draft.depart_date,
         destination=draft.destination,
         displayed_price=parsed.displayed,
+        fare_kind=draft.fare_kind,
         observed_at=draft.observed_at,
         origin=draft.origin,
         price_cents=draft.price_cents,
@@ -81,13 +85,36 @@ def _acceptable(draft: FareDraft, country: Country) -> bool:
         and draft.origin != draft.destination
         and is_iso_date(draft.depart_date)
         and return_ok
-        and draft.currency == country_profile(country).currency
+        and _currency_matches(draft, country)
         and draft.url
         and draft.displayed_price
         and draft.observed_at
         and draft.price_cents > 0
         and _stops_ok(draft.stops),
     )
+
+
+def _parsed_amount(draft: FareDraft, country: Country) -> ParsedAmount | None:
+    match draft.fare_kind:
+        case FareKind.CASH:
+            return parse_displayed_amount(draft.displayed_price, country) or parse_whole_amount(
+                draft.displayed_price,
+                country,
+            )
+        case FareKind.MILES:
+            return parse_displayed_miles(draft.displayed_price)
+        case _ as unreachable:
+            assert_never(unreachable)
+
+
+def _currency_matches(draft: FareDraft, country: Country) -> bool:
+    match draft.fare_kind:
+        case FareKind.CASH:
+            return draft.currency == country_profile(country).currency
+        case FareKind.MILES:
+            return draft.currency == Currency.MILES
+        case _ as unreachable:
+            assert_never(unreachable)
 
 
 def _stops_ok(stops: int | None) -> bool:

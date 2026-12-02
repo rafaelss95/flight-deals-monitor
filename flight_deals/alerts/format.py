@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import assert_never
 
-from flight_deals.configuration.countries import Country
+from babel.numbers import format_decimal
+
+from flight_deals.configuration.countries import Country, country_profile
 from flight_deals.deals.detect import DealDecision
 from flight_deals.domain.dates import format_trip_date
-from flight_deals.domain.enums import ScrapeStatus
+from flight_deals.domain.enums import FareKind, ScrapeStatus
 from flight_deals.domain.money import format_money
 from flight_deals.domain.types import NormalizedFare
+from flight_deals.domain.wording import counted
 
 _PERCENT_SCALE = 100
 _NONSTOP = 0
@@ -39,7 +43,7 @@ def format_deal_message(
         lines.append(_format_one(deal, country))
         lines.append("")
     if hidden_count > 0:
-        lines.append(f"{hidden_count} other dates on this route are also on sale.")
+        lines.append(_other_dates(hidden_count))
     return "\n".join(lines).strip()
 
 
@@ -73,8 +77,8 @@ def format_recovered_message(display_name: str) -> str:
 
 
 def _format_one(deal: DealLine, country: Country) -> str:
-    price = format_money(deal.fare.price_cents, country)
-    comparison = _comparison(deal.decision, deal.fare.price_cents, country)
+    price = _amount(deal.fare.price_cents, deal.fare.fare_kind, country)
+    comparison = _comparison(deal.decision, deal.fare.price_cents, deal.fare.fare_kind, country)
     airlines = ", ".join(deal.fare.airlines) if deal.fare.airlines else "airline not shown"
     return "\n".join(
         (
@@ -85,17 +89,40 @@ def _format_one(deal: DealLine, country: Country) -> str:
     )
 
 
-def _comparison(decision: DealDecision, price_cents: int, country: Country) -> str:
+def _comparison(
+    decision: DealDecision,
+    price_cents: int,
+    fare_kind: FareKind,
+    country: Country,
+) -> str:
     parts: list[str] = []
     if decision.percent_below is not None and decision.average_cents is not None:
         percent = round(decision.percent_below * _PERCENT_SCALE)
-        average = format_money(decision.average_cents, country)
+        average = _amount(decision.average_cents, fare_kind, country)
         parts.append(f"{percent}% below the average of {average}")
     if decision.target_cents is not None and price_cents <= decision.target_cents:
-        parts.append(f"under the cap of {format_money(decision.target_cents, country)}")
+        parts.append(f"under the cap of {_amount(decision.target_cents, fare_kind, country)}")
     if not parts:
         return ""
     return f" ({' and '.join(parts)})"
+
+
+def _amount(amount: int, fare_kind: FareKind, country: Country) -> str:
+    match fare_kind:
+        case FareKind.CASH:
+            return format_money(amount, country)
+        case FareKind.MILES:
+            number = format_decimal(amount, locale=country_profile(country).babel_locale)
+            return f"{number} miles"
+        case _ as unreachable:
+            assert_never(unreachable)
+
+
+def _other_dates(count: int) -> str:
+    if count == 1:
+        return "1 other date on this route is also on sale."
+    noun = counted(count, "other date", "other dates")
+    return f"{noun} on this route are also on sale."
 
 
 def _stops(stops: int | None) -> str:

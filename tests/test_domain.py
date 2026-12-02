@@ -15,11 +15,12 @@ from flight_deals.domain.dates import (
     parse_calendar_label_date,
     span_days,
 )
-from flight_deals.domain.enums import Cabin, Currency, Source, parse_command_flag
+from flight_deals.domain.enums import Cabin, Currency, FareKind, Source, parse_command_flag
 from flight_deals.domain.money import (
     format_money,
     is_absurd_price,
     parse_displayed_amount,
+    parse_displayed_miles,
     parse_whole_amount,
 )
 from flight_deals.domain.normalize import cheapest_per_date, normalize_fare, split_absurd
@@ -41,6 +42,67 @@ def test_reads_brazilian_real_and_rejects_a_bare_number() -> None:
     assert parse_displayed_amount("588", Country.BRAZIL) is None
     assert parse_displayed_amount("US$ 200", Country.BRAZIL) is None
     assert parse_displayed_amount("R$ 10", Country.ARGENTINA) is None
+
+
+def test_a_miles_deal_uses_the_mile_word() -> None:
+    from flight_deals.alerts.format import DealLine, format_deal_message
+    from flight_deals.deals.detect import DealDecision
+    from flight_deals.domain.enums import DealReason
+
+    fare = normalize_fare(
+        _draft(
+            currency=Currency.MILES,
+            displayed_price="9.000 milhas",
+            fare_kind=FareKind.MILES,
+            price_cents=9_000,
+        ),
+        cabin=Cabin.ECONOMY,
+        country=Country.BRAZIL,
+    )
+    assert fare is not None
+    text = format_deal_message(
+        "LATAM",
+        [
+            DealLine(
+                decision=DealDecision(
+                    average_cents=15_000,
+                    is_deal=True,
+                    percent_below=0.4,
+                    reason=DealReason.BELOW_AVERAGE,
+                    sample_count=8,
+                    span_days=10,
+                    target_cents=None,
+                ),
+                fare=fare,
+            ),
+        ],
+        1,
+        Country.BRAZIL,
+    )
+    assert "9.000 miles" in text
+    assert "1 other date on this route is also on sale." in text
+
+
+def test_miles_are_read_only_when_the_page_names_them() -> None:
+    parsed = parse_displayed_miles("ida por 12.345 milhas")
+    assert parsed is not None and parsed.cents == 12_345
+    assert parse_displayed_miles("R$ 1.530") is None
+    draft = _draft(
+        currency=Currency.MILES,
+        displayed_price="12.345 milhas",
+        fare_kind=FareKind.MILES,
+        price_cents=12_345,
+    )
+    fare = normalize_fare(draft, cabin=Cabin.ECONOMY, country=Country.BRAZIL)
+    assert fare is not None and fare.price_cents == 12_345
+    assert (
+        normalize_fare(
+            _draft(displayed_price="12.345 milhas", fare_kind=FareKind.MILES, price_cents=12_345),
+            cabin=Cabin.ECONOMY,
+            country=Country.BRAZIL,
+        )
+        is None
+    )
 
 
 def test_whole_cell_amount() -> None:
@@ -94,6 +156,7 @@ def _draft(**overrides: object) -> FareDraft:
         "depart_date": "2027-03-16",
         "destination": "REC",
         "displayed_price": "R$ 588",
+        "fare_kind": FareKind.CASH,
         "observed_at": "2026-12-02T12:00:00+00:00",
         "origin": "GRU",
         "price_cents": 58_800,

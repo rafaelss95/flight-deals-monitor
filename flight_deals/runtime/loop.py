@@ -7,6 +7,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import assert_never
 
 from flight_deals.alerts.notifier import TelegramNotifier
 from flight_deals.alerts.updates import drain_commands
@@ -28,11 +29,14 @@ from flight_deals.domain.enums import (
     Cabin,
     Currency,
     DestinationKind,
+    FareKind,
     LogLevel,
     ScrapeStatus,
     Source,
+    TripKind,
     is_backoff_status,
     is_readable_status,
+    parse_fare_kind,
 )
 from flight_deals.domain.routes import build_route_pairs
 from flight_deals.domain.types import ScrapeResult, SearchRequest
@@ -48,6 +52,7 @@ from flight_deals.schedule.pick import (
 from flight_deals.scrapers.base import Scraper
 
 _RECENT_PRICES = 6
+_ROUND_TRIP_STAY_DAYS = 7
 _SLEEP_STEP_SECONDS = 0.5
 
 
@@ -125,7 +130,8 @@ def run_cycle(
         targets=monitor.routes.targets,
     )
     finished = datetime.now(UTC)
-    monitor.health.record(scraper, result, finished)
+    if _counts_for_health(request.fare_kind, summary.outcome):
+        monitor.health.record(scraper, result, finished)
     _remember_heat(monitor, request, finished, found_deal=summary.deals > 0)
     _remember_progress(monitor, preferences, scraper, request, summary.outcome, finished)
     _remember_backoff(monitor, scraper.source, summary.outcome, finished)
@@ -174,59 +180,104 @@ def _candidates(
     now_text = as_utc_text(moment)
     window_start, window_end = _window(monitor.settings, moment)
     for scraper in _active_scrapers(monitor, preferences):
-        for origin, destination in _pairs(preferences):
-            progress = monitor.repository.get_progress(
-                scraper.source.value, origin.code, destination.code
-            )
-            heat = monitor.repository.get_heat(origin.code, destination.code)
-            hot = heat is not None and heat.hot_until is not None and heat.hot_until > now_text
-            focus = choose_focus(
-                None if progress is None else progress.focus_date,
+        for fare_kind in _fare_kinds(preferences):
+            _append_route_candidates(
+                candidates,
+                monitor,
+                preferences,
+                scraper,
+                fare_kind,
                 window_start,
                 window_end,
-                preferences.dates,
-                preferences.months,
-            )
-            if focus is None:
-                continue
-            candidates.append(
-                DueCandidate(
-                    destination=destination.code,
-                    focus_date=None if progress is None else progress.focus_date,
-                    hot=hot,
-                    next_due_at=None if progress is None else progress.next_due_at,
-                    origin=origin.code,
-                    scraper_id=scraper.source.value,
-                ),
-            )
-        if not scraper.covers_anywhere or not preferences.anywhere:
-            continue
-        for origin_code in preferences.origins:
-            progress = monitor.repository.get_progress(
-                scraper.source.value,
-                origin_code,
-                DestinationKind.ANYWHERE.value,
-            )
-            focus = choose_focus(
-                None if progress is None else progress.focus_date,
-                window_start,
-                window_end,
-                preferences.dates,
-                preferences.months,
-            )
-            if focus is None:
-                continue
-            candidates.append(
-                DueCandidate(
-                    destination=DestinationKind.ANYWHERE.value,
-                    focus_date=None if progress is None else progress.focus_date,
-                    hot=False,
-                    next_due_at=None if progress is None else progress.next_due_at,
-                    origin=origin_code,
-                    scraper_id=scraper.source.value,
-                ),
+                now_text,
             )
     return candidates
+
+
+def _append_route_candidates(
+    candidates: list[DueCandidate],
+    monitor: Monitor,
+    preferences: WatchPreferences,
+    scraper: Scraper,
+    fare_kind: FareKind,
+    window_start: str,
+    window_end: str,
+    now_text: str,
+) -> None:
+    for origin, destination in _pairs(preferences):
+        _append_candidate(
+            candidates,
+            monitor,
+            preferences,
+            destination=destination.code,
+            fare_kind=fare_kind,
+            hot_route=True,
+            now_text=now_text,
+            origin=origin.code,
+            scraper=scraper,
+            window_end=window_end,
+            window_start=window_start,
+        )
+    if not scraper.covers_anywhere or not preferences.anywhere:
+        return
+    if fare_kind == FareKind.MILES:
+        return
+    for origin_code in preferences.origins:
+        _append_candidate(
+            candidates,
+            monitor,
+            preferences,
+            destination=DestinationKind.ANYWHERE.value,
+            fare_kind=fare_kind,
+            hot_route=False,
+            now_text=now_text,
+            origin=origin_code,
+            scraper=scraper,
+            window_end=window_end,
+            window_start=window_start,
+        )
+
+
+def _append_candidate(
+    candidates: list[DueCandidate],
+    monitor: Monitor,
+    preferences: WatchPreferences,
+    *,
+    destination: str,
+    fare_kind: FareKind,
+    hot_route: bool,
+    now_text: str,
+    origin: str,
+    scraper: Scraper,
+    window_end: str,
+    window_start: str,
+) -> None:
+    progress_key = _progress_destination(destination, fare_kind)
+    progress = monitor.repository.get_progress(scraper.source.value, origin, progress_key)
+    focus = choose_focus(
+        None if progress is None else progress.focus_date,
+        window_start,
+        window_end,
+        preferences.dates,
+        preferences.months,
+    )
+    if focus is None:
+        return
+    hot = False
+    if hot_route:
+        heat = monitor.repository.get_heat(origin, destination)
+        hot = heat is not None and heat.hot_until is not None and heat.hot_until > now_text
+    candidates.append(
+        DueCandidate(
+            destination=destination,
+            fare_kind=fare_kind.value,
+            focus_date=None if progress is None else progress.focus_date,
+            hot=hot,
+            next_due_at=None if progress is None else progress.next_due_at,
+            origin=origin,
+            scraper_id=scraper.source.value,
+        ),
+    )
 
 
 def _request(
@@ -248,22 +299,78 @@ def _request(
     destination = (
         None if candidate.destination == DestinationKind.ANYWHERE else candidate.destination
     )
+    fare_kind = _fare_kind(candidate.fare_kind)
     return SearchRequest(
         adults=settings.adults,
         cabin=Cabin.ECONOMY,
-        currency=_currency(settings),
+        currency=_currency(settings, fare_kind),
         destination=destination,
+        fare_kind=fare_kind,
         focus_date=focus,
         locale=_locale(settings),
         observed_at=moment,
         origin=candidate.origin,
+        return_date=_return_date(preferences.trip, focus, window_end),
+        trip=preferences.trip,
         window_end=window_end,
         window_start=window_start,
     )
 
 
-def _currency(settings: Settings) -> Currency:
-    return Currency(country_profile(settings.country).currency.value)
+def _currency(settings: Settings, fare_kind: FareKind) -> Currency:
+    match fare_kind:
+        case FareKind.MILES:
+            return Currency.MILES
+        case FareKind.CASH:
+            return Currency(country_profile(settings.country).currency.value)
+        case _ as unreachable:
+            assert_never(unreachable)
+
+
+def _fare_kinds(preferences: WatchPreferences) -> tuple[FareKind, ...]:
+    return tuple(kind for kind in FareKind if kind.value in preferences.fare_kinds)
+
+
+def _fare_kind(value: str) -> FareKind:
+    parsed = parse_fare_kind(value)
+    if parsed is None:
+        return FareKind.CASH
+    return parsed
+
+
+def _progress_destination(destination: str, fare_kind: FareKind) -> str:
+    match fare_kind:
+        case FareKind.CASH:
+            return destination
+        case FareKind.MILES:
+            return f"{destination}|{fare_kind.value}"
+        case _ as unreachable:
+            assert_never(unreachable)
+
+
+def _return_date(trip: TripKind, focus: str, window_end: str) -> str | None:
+    match trip:
+        case TripKind.ONE_WAY:
+            return None
+        case TripKind.ROUND_TRIP:
+            candidate = add_days(focus, _ROUND_TRIP_STAY_DAYS)
+            if candidate <= window_end:
+                return candidate
+            if window_end > focus:
+                return window_end
+            return candidate
+        case _ as unreachable:
+            assert_never(unreachable)
+
+
+def _counts_for_health(fare_kind: FareKind, outcome: ScrapeStatus) -> bool:
+    match fare_kind:
+        case FareKind.CASH:
+            return True
+        case FareKind.MILES:
+            return is_backoff_status(outcome)
+        case _ as unreachable:
+            assert_never(unreachable)
 
 
 def _locale(settings: Settings) -> str:
@@ -283,7 +390,10 @@ def _remember_progress(
     outcome: ScrapeStatus,
     moment: datetime,
 ) -> None:
-    destination = request.destination or DestinationKind.ANYWHERE.value
+    destination = _progress_destination(
+        request.destination or DestinationKind.ANYWHERE.value,
+        request.fare_kind,
+    )
     hot = False
     if request.destination is not None:
         heat = monitor.repository.get_heat(request.origin, request.destination)

@@ -9,7 +9,7 @@ from flight_deals.configuration.countries import Country
 from flight_deals.configuration.settings import build_routes, build_settings
 from flight_deals.database.repository import ObservationRepository
 from flight_deals.deals.detector import DealDetector
-from flight_deals.domain.enums import Cabin, Currency, ScrapeStatus, Source
+from flight_deals.domain.enums import Cabin, Currency, FareKind, ScrapeStatus, Source
 from flight_deals.domain.normalize import normalize_fare
 from flight_deals.domain.types import FareDraft, NormalizedFare, ScrapeResult
 from flight_deals.health.issue import IncidentReport, build_issue_body, issue_title
@@ -43,6 +43,7 @@ def test_pick_prefers_hot_and_respects_backoff() -> None:
     moment = datetime(2026, 12, 2, 15, tzinfo=UTC)
     hot = DueCandidate(
         destination="REC",
+        fare_kind="cash",
         focus_date=None,
         hot=True,
         next_due_at=None,
@@ -51,6 +52,7 @@ def test_pick_prefers_hot_and_respects_backoff() -> None:
     )
     cold = DueCandidate(
         destination="SSA",
+        fare_kind="cash",
         focus_date=None,
         hot=False,
         next_due_at=None,
@@ -107,6 +109,7 @@ def test_handle_scrape_alerts_once() -> None:
                 depart_date=f"2027-05-{index + 1:02d}",
                 destination="REC",
                 displayed_price="R$ 1.000",
+                fare_kind=FareKind.CASH,
                 observed_at=observed,
                 origin="GRU",
                 price_cents=100_000,
@@ -127,6 +130,7 @@ def test_handle_scrape_alerts_once() -> None:
             depart_date="2027-04-02",
             destination="REC",
             displayed_price="R$ 600",
+            fare_kind=FareKind.CASH,
             observed_at="2026-12-09T15:00:00+00:00",
             origin="GRU",
             price_cents=60_000,

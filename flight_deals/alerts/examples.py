@@ -5,7 +5,7 @@ from __future__ import annotations
 from flight_deals.alerts.format import DealLine, format_broken_message, format_deal_message
 from flight_deals.configuration.countries import Country
 from flight_deals.deals.detect import DealDecision
-from flight_deals.domain.enums import Cabin, Currency, DealReason, ScrapeStatus, Source
+from flight_deals.domain.enums import Cabin, Currency, DealReason, FareKind, ScrapeStatus, Source
 from flight_deals.domain.types import NormalizedFare
 
 
@@ -69,6 +69,7 @@ def _deal(
         depart_date="2027-06-15",
         destination=destination,
         displayed_price=displayed_price,
+        fare_kind=FareKind.CASH,
         observed_at="2026-12-02T15:00:00+00:00",
         origin=origin,
         price_cents=price_cents,

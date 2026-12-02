@@ -17,6 +17,7 @@ class DueCandidate:
     """One route that might be due."""
 
     destination: str
+    fare_kind: str
     focus_date: str | None
     hot: bool
     next_due_at: str | None

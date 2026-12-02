@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+from typing import assert_never
+
 from flight_deals.configuration.countries import Country, country_profile
-from flight_deals.domain.dates import parse_calendar_label_date
-from flight_deals.domain.enums import Cabin, Source
-from flight_deals.domain.money import parse_displayed_amount, parse_whole_amount
+from flight_deals.domain.dates import page_confirms_date, parse_calendar_label_date
+from flight_deals.domain.enums import Cabin, FareKind, Source
+from flight_deals.domain.money import (
+    parse_displayed_amount,
+    parse_displayed_miles,
+    parse_whole_amount,
+)
 from flight_deals.domain.normalize import cheapest_per_date, normalize_fare
 from flight_deals.domain.types import FareDraft, NormalizedFare, SearchRequest
 from flight_deals.scrapers.google_flights.cells import CalendarCell
@@ -26,7 +32,7 @@ def collect_google_fares(
     destination = request.destination
     if destination is None:
         return []
-    if not page_shows_currency_brl(body_text):
+    if not _page_has_amount(body_text, request.fare_kind):
         return []
     if not page_shows_airports(body_text, request.origin, destination):
         return []
@@ -38,11 +44,23 @@ def collect_google_fares(
         origin=request.origin,
         source=Source.GOOGLE_FLIGHTS,
         text=body_text,
+        fare_kind=request.fare_kind,
+        return_date=_confirmed_return(body_text, request, country),
         url=google_flights_url(
-            request.origin, destination, request.focus_date, request.adults, country
+            request.origin,
+            destination,
+            request.focus_date,
+            request.adults,
+            country,
+            return_date=request.return_date,
         ),
     )
-    combined = cheapest_per_date([*listed, *_calendar_fares(cells, country, observed_at, request)])
+    calendar = (
+        ()
+        if request.fare_kind == FareKind.MILES
+        else _calendar_fares(cells, country, observed_at, request)
+    )
+    combined = cheapest_per_date([*listed, *calendar])
     return [
         fare for fare in combined if request.window_start <= fare.depart_date <= request.window_end
     ]
@@ -89,6 +107,7 @@ def _calendar_fares(
                 depart_date=depart_date,
                 destination=destination,
                 displayed_price=parsed.displayed,
+                fare_kind=FareKind.CASH,
                 observed_at=observed_at,
                 origin=request.origin,
                 price_cents=parsed.cents,
@@ -96,7 +115,12 @@ def _calendar_fares(
                 source=Source.GOOGLE_FLIGHTS,
                 stops=None,
                 url=google_flights_url(
-                    request.origin, destination, depart_date, request.adults, country
+                    request.origin,
+                    destination,
+                    depart_date,
+                    request.adults,
+                    country,
+                    return_date=request.return_date,
                 ),
             ),
             cabin=Cabin.ECONOMY,
@@ -105,3 +129,21 @@ def _calendar_fares(
         if fare is not None:
             fares.append(fare)
     return fares
+
+
+def _page_has_amount(text: str, fare_kind: FareKind) -> bool:
+    match fare_kind:
+        case FareKind.CASH:
+            return page_shows_currency_brl(text)
+        case FareKind.MILES:
+            return parse_displayed_miles(text) is not None
+        case _ as unreachable:
+            assert_never(unreachable)
+
+
+def _confirmed_return(text: str, request: SearchRequest, country: Country) -> str | None:
+    if request.return_date is None:
+        return None
+    if page_confirms_date(text, request.return_date, country):
+        return request.return_date
+    return None

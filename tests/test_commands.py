@@ -5,7 +5,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from flight_deals.alerts.commands import apply_command
+from flight_deals.alerts.commands import _info, _when, _where, apply_command
 from flight_deals.alerts.telegram import TelegramConfig
 from flight_deals.alerts.updates import drain_commands, fetch_updates
 from flight_deals.configuration.settings import build_routes, build_settings
@@ -17,7 +17,7 @@ from flight_deals.configuration.watch import (
     is_month_token,
 )
 from flight_deals.database.repository import ObservationRepository
-from flight_deals.domain.enums import TripKind
+from flight_deals.domain.enums import BotCommand, TripKind
 from flight_deals.errors import NotifierError
 
 
@@ -27,6 +27,7 @@ def _sample() -> WatchPreferences:
         dates=(),
         destinations=("LIS",),
         enabled_sources=("azul", "google-flights"),
+        fare_kinds=("cash", "miles"),
         months=(),
         origins=("GRU",),
         trip=TripKind.ONE_WAY,
@@ -55,7 +56,7 @@ def test_commands_edit_the_watch_list() -> None:
     assert "Unknown source" in apply_command(current, "/source nope on").text
     trip = apply_command(current, "/trip round-trip")
     assert trip.preferences.trip is TripKind.ROUND_TRIP
-    assert "one way" in trip.text
+    assert "7 days" in trip.text
     assert "Commands" in apply_command(current, "/help").text
     shown = apply_command(current, "/settings")
     assert "GRU" in shown.text
@@ -96,6 +97,7 @@ def test_watch_list_round_trip_is_saved() -> None:
         dates=("2027-06-15",),
         destinations=("JFK",),
         enabled_sources=("latam",),
+        fare_kinds=("cash",),
         months=("2027-06",),
         origins=("CDG",),
         trip=TripKind.ROUND_TRIP,
@@ -157,6 +159,12 @@ def test_blank_unknown_and_partial_commands() -> None:
     assert "google-flights" in turned.preferences.enabled_sources
     assert "azul on" in apply_command(current, "/sources").text
     assert "GRU" in apply_command(current, "/start").text
+    miles = apply_command(current, "/fare miles off")
+    assert miles.preferences.fare_kinds == ("cash",)
+    assert "miles off" in miles.text
+    assert "Commands" in _where(current, BotCommand.DATES, ()).text
+    assert "Commands" in _when(current, BotCommand.ORIGINS, ()).text
+    assert "Commands" in _info(current, BotCommand.ORIGINS).text
     assert not is_month_token("202706")
     assert not is_month_token("abcd-06")
 

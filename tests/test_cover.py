@@ -18,7 +18,7 @@ from flight_deals.domain.dates import (
     next_focus_date,
     page_confirms_date,
 )
-from flight_deals.domain.enums import ScrapeStatus
+from flight_deals.domain.enums import FareKind, ScrapeStatus
 from flight_deals.domain.types import ScrapeResult
 from flight_deals.health.tracker import apply_outcome, fresh_health
 from flight_deals.scrapers.google_flights.explore import parse_explore_cards
@@ -186,6 +186,7 @@ def test_smoke_success(monkeypatch: pytest.MonkeyPatch) -> None:
             depart_date="2027-03-16",
             destination="REC",
             displayed_price="R$ 588",
+            fare_kind=FareKind.CASH,
             observed_at="2026-12-02T00:00:00+00:00",
             origin="GRU",
             price_cents=58_800,

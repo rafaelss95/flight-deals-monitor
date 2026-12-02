@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from flight_deals.configuration.settings import RouteConfiguration, Settings
 from flight_deals.domain.dates import add_days, is_iso_date, next_focus_date
-from flight_deals.domain.enums import Source, TripKind
+from flight_deals.domain.enums import FareKind, Source, TripKind
 
 _LAST_MONTH = 12
 _MONTH_LENGTH = 7
@@ -22,6 +22,7 @@ class WatchPreferences:
     dates: tuple[str, ...]
     destinations: tuple[str, ...]
     enabled_sources: tuple[str, ...]
+    fare_kinds: tuple[str, ...]
     months: tuple[str, ...]
     origins: tuple[str, ...]
     trip: TripKind
@@ -39,6 +40,7 @@ def default_watch(routes: RouteConfiguration, settings: Settings) -> WatchPrefer
         dates=(),
         destinations=tuple(sorted(airport.code for airport in routes.destinations_of_interest)),
         enabled_sources=enabled,
+        fare_kinds=(FareKind.CASH.value, FareKind.MILES.value),
         months=(),
         origins=tuple(sorted(airport.code for airport in routes.origins)),
         trip=TripKind.ONE_WAY,

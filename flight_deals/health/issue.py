@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from flight_deals.domain.enums import ScrapeStatus
+from flight_deals.domain.wording import counted
 
 _HTML_LIMIT = 40_000
 
@@ -34,7 +35,8 @@ def build_issue_body(report: IncidentReport) -> str:
     lines = (
         (
             f"Scraper `{report.scraper_id}` ({report.display_name}) was marked broken after "
-            f"{report.consecutive_failures} searches in a row with no readable price."
+            f"{counted(report.consecutive_failures, 'search', 'searches')} in a row "
+            "with no readable price."
         ),
         "",
         f"- Status: `{report.outcome.value}`",

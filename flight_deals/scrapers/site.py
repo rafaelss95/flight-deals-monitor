@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from typing import assert_never
+
 from flight_deals.configuration.countries import Country
-from flight_deals.domain.dates import as_utc_text
-from flight_deals.domain.enums import PageSignal, ScrapeStatus
+from flight_deals.domain.dates import as_utc_text, page_confirms_date
+from flight_deals.domain.enums import FareKind, PageSignal, ScrapeStatus
+from flight_deals.domain.money import parse_displayed_miles
 from flight_deals.domain.types import NormalizedFare, ScrapeResult, SearchRequest
+from flight_deals.domain.wording import counted
 from flight_deals.errors import ScraperBlockedError, ScraperParseError
 from flight_deals.scrapers.base import Scraper
 from flight_deals.scrapers.itinerary import parse_itinerary_fares, text_has_price
@@ -56,8 +60,10 @@ class SiteScraper(Scraper):
                 country=self._country,
                 depart_date=request.focus_date,
                 destination=destination,
+                fare_kind=request.fare_kind,
                 observed_at=as_utc_text(request.observed_at),
                 origin=request.origin,
+                return_date=_return_if_shown(view.body_text, request, self._country),
                 source=self.source,
                 text=view.body_text,
                 url=self.url(request),
@@ -65,7 +71,7 @@ class SiteScraper(Scraper):
         )
         if fares:
             return _result(
-                f"{len(fares)} visible fares for {request.focus_date}.",
+                f"{counted(len(fares), 'visible fare', 'visible fares')} for {request.focus_date}.",
                 ScrapeStatus.OK,
                 None,
                 tuple(fares),
@@ -74,7 +80,7 @@ class SiteScraper(Scraper):
             return _result(
                 "The page said there is no flight on that date.", ScrapeStatus.NO_AVAILABILITY, None
             )
-        if text_has_price(view.body_text, self._country):
+        if _page_shows_amount(view.body_text, self._country, request.fare_kind):
             message = "The page showed a price, but it was not on a card with a confirmed date."
             raise ScraperParseError(message, html_snapshot=snapshot)
         detail = (
@@ -83,6 +89,24 @@ class SiteScraper(Scraper):
             else "The page did not show a fare for the requested date."
         )
         return _result(detail, ScrapeStatus.EMPTY, snapshot)
+
+
+def _return_if_shown(text: str, request: SearchRequest, country: Country) -> str | None:
+    if request.return_date is None:
+        return None
+    if page_confirms_date(text, request.return_date, country):
+        return request.return_date
+    return None
+
+
+def _page_shows_amount(text: str, country: Country, fare_kind: FareKind) -> bool:
+    match fare_kind:
+        case FareKind.MILES:
+            return parse_displayed_miles(text) is not None
+        case FareKind.CASH:
+            return text_has_price(text, country)
+        case _ as unreachable:
+            assert_never(unreachable)
 
 
 def _result(

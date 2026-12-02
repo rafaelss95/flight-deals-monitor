@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 
 from flight_deals.configuration.countries import Country, country_profile
 from flight_deals.domain.dates import month_number
-from flight_deals.domain.enums import Cabin, Currency, Source
+from flight_deals.domain.enums import Cabin, Currency, FareKind, Source
 from flight_deals.domain.money import parse_displayed_amount
 from flight_deals.domain.normalize import normalize_fare
 from flight_deals.domain.types import FareDraft, NormalizedFare
@@ -74,6 +74,7 @@ def fares_from_explore_text(
                 depart_date=card.depart_date,
                 destination=card.place,
                 displayed_price=card.displayed_price,
+                fare_kind=FareKind.CASH,
                 observed_at=observed_at,
                 origin=origin,
                 price_cents=card.price_cents,

@@ -12,6 +12,7 @@ class BotCommand(StrEnum):
     ANYWHERE = "anywhere"
     DATES = "dates"
     DESTINATIONS = "destinations"
+    FARE = "fare"
     HELP = "help"
     MONTHS = "months"
     ORIGINS = "origins"
@@ -54,6 +55,7 @@ class Currency(StrEnum):
     COP = "COP"
     EUR = "EUR"
     GBP = "GBP"
+    MILES = "MILES"
     PEN = "PEN"
     PLN = "PLN"
     PYG = "PYG"
@@ -75,6 +77,13 @@ class DestinationKind(StrEnum):
     """Sentinel stored when a search has no single airport."""
 
     ANYWHERE = "*"
+
+
+class FareKind(StrEnum):
+    """Whether a stored amount is money or the miles printed on the page."""
+
+    CASH = "cash"
+    MILES = "miles"
 
 
 class HealthStatus(StrEnum):
@@ -199,6 +208,17 @@ def parse_trip(value: str) -> TripKind | None:
             return TripKind.ONE_WAY
         case TripKind.ROUND_TRIP:
             return TripKind.ROUND_TRIP
+        case _:
+            return None
+
+
+def parse_fare_kind(value: str) -> FareKind | None:
+    """Return the fare kind named by ``value``, or ``None``."""
+    match value:
+        case FareKind.CASH:
+            return FareKind.CASH
+        case FareKind.MILES:
+            return FareKind.MILES
         case _:
             return None
 

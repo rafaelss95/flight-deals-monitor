@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS scraper_backoff (
 CREATE TABLE IF NOT EXISTS watch_preference (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     anywhere INTEGER NOT NULL,
+    fare_kinds TEXT NOT NULL,
     trip TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS watch_origin (
@@ -143,6 +144,7 @@ class ObservationRepository:
         connection.execute("PRAGMA journal_mode = WAL")
         connection.execute("PRAGMA busy_timeout = 5000")
         connection.executescript(_SCHEMA)
+        _ensure_fare_kinds_column(connection)
         return cls(connection)
 
     def close(self) -> None:
@@ -394,7 +396,7 @@ class ObservationRepository:
     def load_watch(self, defaults: WatchPreferences) -> WatchPreferences:
         """Return the saved watch list, writing ``defaults`` the first time."""
         row = self._connection.execute(
-            "SELECT anywhere, trip FROM watch_preference WHERE id = 1",
+            "SELECT anywhere, fare_kinds, trip FROM watch_preference WHERE id = 1",
         ).fetchone()
         if row is None:
             self.save_watch(defaults)
@@ -412,6 +414,7 @@ class ObservationRepository:
             enabled_sources=_codes(
                 self._connection, "SELECT source AS value FROM watch_source ORDER BY 1"
             ),
+            fare_kinds=_fare_kinds(row["fare_kinds"]),
             months=_codes(self._connection, "SELECT month AS value FROM watch_month ORDER BY 1"),
             origins=_codes(self._connection, "SELECT code AS value FROM watch_origin ORDER BY 1"),
             trip=TripKind.ONE_WAY if trip is None else trip,
@@ -426,12 +429,13 @@ class ObservationRepository:
         self._connection.execute("DELETE FROM watch_source")
         self._connection.execute(
             """
-            INSERT INTO watch_preference (id, anywhere, trip) VALUES (1, ?, ?)
+            INSERT INTO watch_preference (id, anywhere, fare_kinds, trip) VALUES (1, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 anywhere = excluded.anywhere,
+                fare_kinds = excluded.fare_kinds,
                 trip = excluded.trip
             """,
-            (int(preferences.anywhere), preferences.trip.value),
+            (int(preferences.anywhere), ",".join(preferences.fare_kinds), preferences.trip.value),
         )
         self._connection.executemany(
             "INSERT INTO watch_origin (code) VALUES (?)",
@@ -474,6 +478,22 @@ class ObservationRepository:
             (offset,),
         )
         self._connection.commit()
+
+
+def _ensure_fare_kinds_column(connection: sqlite3.Connection) -> None:
+    rows = connection.execute("PRAGMA table_info(watch_preference)").fetchall()
+    names = {str(row["name"]) for row in rows}
+    if "fare_kinds" in names:
+        return
+    connection.execute(
+        "ALTER TABLE watch_preference ADD COLUMN fare_kinds TEXT NOT NULL DEFAULT 'cash,miles'",
+    )
+
+
+def _fare_kinds(value: object) -> tuple[str, ...]:
+    if not isinstance(value, str) or not value.strip():
+        return ()
+    return tuple(part for part in value.split(",") if part)
 
 
 def _codes(connection: sqlite3.Connection, query: str) -> tuple[str, ...]:

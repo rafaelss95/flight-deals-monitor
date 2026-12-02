@@ -10,10 +10,12 @@ from flight_deals.configuration.watch import WatchPreferences, is_month_token
 from flight_deals.domain.dates import is_iso_date
 from flight_deals.domain.enums import (
     BotCommand,
+    FareKind,
     Source,
     Switch,
     TripKind,
     parse_bot_command,
+    parse_fare_kind,
     parse_source,
     parse_switch,
     parse_trip,
@@ -53,6 +55,8 @@ def _dispatch(
     match command:
         case BotCommand.DATES | BotCommand.MONTHS | BotCommand.TRIP:
             return _when(preferences, command, words)
+        case BotCommand.FARE:
+            return _fare(preferences, words)
         case BotCommand.HELP | BotCommand.SETTINGS | BotCommand.START:
             return _info(preferences, command)
         case (
@@ -85,6 +89,7 @@ def _where(
             return CommandReply(preferences=preferences, text=_source_lines(preferences))
         case (
             BotCommand.DATES
+            | BotCommand.FARE
             | BotCommand.HELP
             | BotCommand.MONTHS
             | BotCommand.SETTINGS
@@ -111,6 +116,7 @@ def _when(
         case (
             BotCommand.ANYWHERE
             | BotCommand.DESTINATIONS
+            | BotCommand.FARE
             | BotCommand.HELP
             | BotCommand.ORIGINS
             | BotCommand.SETTINGS
@@ -133,6 +139,7 @@ def _info(preferences: WatchPreferences, command: BotCommand) -> CommandReply:
             BotCommand.ANYWHERE
             | BotCommand.DATES
             | BotCommand.DESTINATIONS
+            | BotCommand.FARE
             | BotCommand.MONTHS
             | BotCommand.ORIGINS
             | BotCommand.SOURCE
@@ -159,6 +166,7 @@ def _show(preferences: WatchPreferences) -> CommandReply:
         f"Destinations: {_codes(preferences.destinations)}",
         f"Anywhere: {_switch_label(enabled=preferences.anywhere)}",
         f"Trip: {trip}",
+        f"Fares: {_fare_lines(preferences)}",
         f"Months: {months}",
         f"Dates: {dates}",
         "Sources:",
@@ -179,6 +187,7 @@ _HELP = """Commands
 /anywhere off
 /trip one-way
 /trip round-trip
+/fare miles off
 /months 2027-06 2027-07
 /months clear
 /dates 2027-06-15
@@ -226,10 +235,26 @@ def _trip(preferences: WatchPreferences, words: tuple[str, ...]) -> CommandReply
     if kind is None or len(words) != 1:
         return CommandReply(preferences=preferences, text="Send /trip one-way or /trip round-trip.")
     updated = replace(preferences, trip=kind)
-    extra = ""
+    note = ""
     if kind == TripKind.ROUND_TRIP:
-        extra = " Pages stay one way until a scraper reads a return fare the site shows."
-    return CommandReply(preferences=updated, text=f"Trip: {_trip_label(kind)}.{extra}")
+        note = " The return date is 7 days after departure."
+    return CommandReply(preferences=updated, text=f"Trip: {_trip_label(kind)}.{note}")
+
+
+def _fare(preferences: WatchPreferences, words: tuple[str, ...]) -> CommandReply:
+    if not words:
+        return CommandReply(preferences=preferences, text=f"Fares: {_fare_lines(preferences)}")
+    if len(words) != _SOURCE_WORD_COUNT:
+        return CommandReply(preferences=preferences, text="Send /fare miles off.")
+    kind = parse_fare_kind(words[0].lower())
+    switch = parse_switch(words[1].lower())
+    if kind is None:
+        return CommandReply(preferences=preferences, text="Send cash or miles.")
+    if switch is None:
+        return CommandReply(preferences=preferences, text="Send on or off after cash or miles.")
+    enabled = _with_fare(preferences.fare_kinds, kind, switch)
+    updated = replace(preferences, fare_kinds=enabled)
+    return CommandReply(preferences=updated, text=f"Fares: {_fare_lines(updated)}")
 
 
 def _months(preferences: WatchPreferences, words: tuple[str, ...]) -> CommandReply:
@@ -319,6 +344,24 @@ def _with_source(enabled: tuple[str, ...], source: Source, switch: Switch) -> tu
             return tuple(item for item in enabled if item != source.value)
         case _ as unreachable:
             assert_never(unreachable)
+
+
+def _with_fare(enabled: tuple[str, ...], kind: FareKind, switch: Switch) -> tuple[str, ...]:
+    match switch:
+        case Switch.ON:
+            return tuple(sorted({*enabled, kind.value}))
+        case Switch.OFF:
+            return tuple(item for item in enabled if item != kind.value)
+        case _ as unreachable:
+            assert_never(unreachable)
+
+
+def _fare_lines(preferences: WatchPreferences) -> str:
+    parts = [
+        f"{kind.value} {_switch_label(enabled=kind.value in preferences.fare_kinds)}"
+        for kind in FareKind
+    ]
+    return ", ".join(parts)
 
 
 def _source_lines(preferences: WatchPreferences) -> str:

@@ -32,7 +32,9 @@ class DealSettings:
     """When a stored price becomes an alert."""
 
     absurd_maximum_cents: int
+    absurd_maximum_miles: int
     absurd_minimum_cents: int
+    absurd_minimum_miles: int
     history_window_days: int
     maximum_alerts_per_run: int
     minimum_history_span_days: int
@@ -112,7 +114,9 @@ def build_settings() -> Settings:
             country=Country.BRAZIL,
             deal=DealSettings(
                 absurd_maximum_cents=8_000_000,
+                absurd_maximum_miles=2_000_000,
                 absurd_minimum_cents=2_000,
+                absurd_minimum_miles=1_000,
                 history_window_days=180,
                 maximum_alerts_per_run=5,
                 minimum_history_span_days=7,
@@ -164,5 +168,8 @@ def validate_settings(value: Settings) -> Settings:
         raise ConfigError(message)
     if value.deal.absurd_minimum_cents >= value.deal.absurd_maximum_cents:
         message = "absurd price bounds are reversed"
+        raise ConfigError(message)
+    if value.deal.absurd_minimum_miles >= value.deal.absurd_maximum_miles:
+        message = "absurd mile bounds are reversed"
         raise ConfigError(message)
     return value
