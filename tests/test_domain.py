@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from flight_deals.configuration.airports import AirportCode, parse_airport_code, resolve_airport
+from flight_deals.configuration.airports import resolve_airport
 from flight_deals.configuration.countries import Country
 from flight_deals.domain.dates import (
     add_days,
@@ -75,7 +75,9 @@ def test_any_iata_code_is_a_route_endpoint() -> None:
     extra = resolve_airport("NRT")
     assert extra.code == "NRT"
     assert extra.metro == "NRT"
-    assert parse_airport_code("GRU") is AirportCode.GRU
+    assert resolve_airport("GRU").metro == "SAO"
+    assert resolve_airport("CGH").metro == "SAO"
+    assert resolve_airport("REC").metro == "REC"
 
 
 def _draft(**overrides: object) -> FareDraft:

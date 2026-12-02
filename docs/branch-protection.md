@@ -1,6 +1,6 @@
 # Branch protection for main
 
-Changes to `main` should arrive only through a pull request whose checks passed. Rafael should still be able to merge his own pull requests, because GitHub will not let the author approve them.
+Changes to `main` should arrive only through a pull request whose checks passed. You should still be able to merge your own pull requests, because GitHub will not let the author approve them.
 
 This repository's automation token could not create the ruleset. Apply it in the GitHub UI, or with a token that has administration on the repository.
 

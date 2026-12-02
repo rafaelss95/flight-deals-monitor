@@ -1,6 +1,6 @@
 # When a source breaks
 
-Style rules are in [coding-standards.md](coding-standards.md). This page is only the repair flow.
+Style rules are in [docs/coding-standards.md](/docs/coding-standards.md). This page is only the repair flow.
 
 The monitor does not call a model while pages return a readable price. AI is involved only if you point a coding agent at the issue the monitor opens.
 
@@ -10,13 +10,13 @@ Each search ends in one of these states:
 
 | State             | Meaning                                            | Counts as broken?              |
 | ----------------- | -------------------------------------------------- | ------------------------------ |
-| `ok`              | A price was tied to a date and airports            | No. Resets the counter.        |
-| `no_availability` | The page said there is no flight                   | No. The scraper read the page. |
-| `empty`           | It opened and found neither a price nor a notice   | Yes.                           |
-| `malformed`       | There was an `R$` that could not be tied to a date | Yes.                           |
 | `absurd`          | The only values were outside the allowed range     | Yes. The value is not stored.  |
 | `blocked`         | 403, captcha, Access Denied                        | Yes.                           |
+| `empty`           | It opened and found neither a price nor a notice   | Yes.                           |
 | `error`           | Timeout or an exception                            | Yes.                           |
+| `malformed`       | There was an `R$` that could not be tied to a date | Yes.                           |
+| `no_availability` | The page said there is no flight                   | No. The scraper read the page. |
+| `ok`              | A price was tied to a date and airports            | No. Resets the counter.        |
 
 `failure_threshold` (default 3) is how many searches in a row in that state it takes. The source then becomes `broken`.
 

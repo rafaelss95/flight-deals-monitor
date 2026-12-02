@@ -10,7 +10,7 @@ from flight_deals.domain.enums import Currency
 
 
 class Country(StrEnum):
-    """Countries that appear on the destination list."""
+    """Countries the monitor can format money and dates for."""
 
     ARGENTINA = "AR"
     AUSTRIA = "AT"

@@ -19,7 +19,7 @@ An absurd price (below R$ 20 or above R$ 80,000, configurable) is discarded. The
 
 ## Routes and dates
 
-The monitor can watch any IATA airport to any other IATA airport. Set the lists in `flight_deals/configuration/airports.py` (`EXAMPLE_ORIGINS` and `DESTINATIONS_OF_INTEREST`) and `search_anywhere` in `build_routes()`. A code that is not in the catalog is still accepted. A catalog code also fills in the city and metro so pairs in the same metro are skipped.
+The monitor can watch any IATA airport to any other IATA airport. The codes it watches are `ORIGIN_CODES` and `DESTINATION_CODES` in `flight_deals/configuration/settings.py`. Any three-letter code is valid. There is no airport catalog. `search_anywhere` in `build_routes()` turns anywhere search on or off.
 
 The example origins are the Aracaju, Sao Paulo, Brasilia, and Rio airports:
 
@@ -35,7 +35,7 @@ The example origins are the Aracaju, Sao Paulo, Brasilia, and Rio airports:
 
 <!-- /sort:example-origins -->
 
-Google Flights and Skyscanner also search anywhere from each origin when `search_anywhere` is true. Google Explore stores the city name the page shows (for example `Lisboa`), not a guessed IATA code, so those round-trip cards do not mix into a one-way airport average. The other airlines search the destinations you listed. Same-metro pairs such as GRU with CGH, and GIG with SDU, are skipped.
+Google Flights and Skyscanner also search anywhere from each origin when `search_anywhere` is true. Google Explore stores the city name the page shows (for example `Lisboa`), not a guessed IATA code, so those round-trip cards do not mix into a one-way airport average. The other airlines search `DESTINATION_CODES`. Airports in the same city are not paired. GRU, CGH, and VCP share Sao Paulo. GIG and SDU share Rio. Add a metro in `flight_deals/configuration/airports.py` when two codes you watch are the same city.
 
 The window is the next 365 days, economy, 1 adult. Airline searches are one way. Google Explore reports the trip the page shows. Money and dates are formatted for the `Country` on the settings (Brazil: BRL, `pt-BR`).
 
@@ -45,7 +45,7 @@ One Chromium. There is a random wait of 20 to 45 seconds between searches, and t
 
 ## Sources
 
-Each source is a subclass of `Scraper`. The process in `flight_deals/application.py` builds the repository, deal detector, Telegram notifier, health monitor, browser, and scheduler through constructors. There is no global singleton. To add Kayak or Decolar later, see [docs/adding-a-scraper.md](docs/adding-a-scraper.md).
+Each source is a subclass of `Scraper`. The process in `flight_deals/application.py` builds the repository, deal detector, Telegram notifier, health monitor, browser, and scheduler through constructors. There is no global singleton. To add a source, see [docs/adding-a-scraper.md](/docs/adding-a-scraper.md).
 
 Checked on December 2, 2026, from a datacenter IP. Airline sites often refuse that kind of address. The monitor records `blocked` and does not invent a price. Turn a source off with `enabled=False` in settings.
 
@@ -113,15 +113,31 @@ uv run python -m flight_deals
 
 ## Checks
 
-Contributor rules are in [docs/coding-standards.md](docs/coding-standards.md). Ruff, mypy, pytest, deptry, vulture, and `scripts/check_sorted.py` enforce them. pre-commit runs the same checks.
+Contributor rules are in [docs/coding-standards.md](/docs/coding-standards.md). Ruff, mypy, pytest, deptry, vulture, and `scripts/check_sorted.py` enforce them. pre-commit runs the same checks.
+
+## Configuration
+
+The bot does not have a settings screen. BotFather only creates it and returns a token. Everything else is either an environment variable or a Python value you change and redeploy.
+
+Copy `.env.example` to `.env`. Docker Compose loads that file. These variables are sorted:
+
+| Variable | What it does |
+| --- | --- |
+| `DATABASE_PATH` | SQLite file for prices and health. |
+| `GITHUB_REPOSITORY` | `owner/name` used when a repair issue is opened. |
+| `GITHUB_TOKEN` | Optional. Fine-grained token so a broken source can open an issue. |
+| `INCIDENT_DIR` | HTML and JSON written when a source breaks. |
+| `TELEGRAM_ADMIN_CHAT_ID` | Chat for broken and recovered notices. Empty uses the deal chat. |
+| `TELEGRAM_BOT_TOKEN` | Token from BotFather. Empty means the alert is only written to the log. |
+| `TELEGRAM_CHAT_ID` | Chat that receives deal alerts. |
+
+Routes, pace, currency, and which sources run live in `flight_deals/configuration/settings.py`. Edit `ORIGIN_CODES`, `DESTINATION_CODES`, `search_anywhere`, `targets`, or set `ScraperToggle(enabled=False)` for a source, then redeploy. There is no JSON config file.
 
 ## Telegram and repair
 
-Copy `.env.example` to `.env`.
+Without `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`, the alert is only written to the log. The bot and VM steps are in [docs/deploy.md](/docs/deploy.md).
 
-Without `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`, the alert is only written to the log. The bot and VM steps are in [docs/deploy.md](docs/deploy.md).
-
-If a source comes back empty, malformed, absurd, blocked, or in error for 3 searches in a row, the monitor messages the admin chat, writes HTML and JSON under `data/incidents/`, and, when GitHub is configured, opens a `[scraper-broken]` issue and dispatches `Repair scraper`. A page that says there is no flight does not count. Nothing is merged automatically. See [docs/repair.md](docs/repair.md).
+If a source comes back empty, malformed, absurd, blocked, or in error for 3 searches in a row, the monitor messages the admin chat, writes HTML and JSON under `data/incidents/`, and, when GitHub is configured, opens a `[scraper-broken]` issue and dispatches `Repair scraper`. A page that says there is no flight does not count. Nothing is merged automatically. See [docs/repair.md](/docs/repair.md).
 
 ## How the pieces fit
 
@@ -182,7 +198,7 @@ flowchart TD
   threshold -->|no| wait[Try again later]
   threshold -->|yes| incident[Write the incident and message the admin]
   incident --> issue[Open a GitHub issue and dispatch Repair scraper]
-  issue --> review[Rafael reviews a fix pull request]
+  issue --> review[You review a fix pull request]
   reset --> recovered{Was it broken?}
   recovered -->|yes| notice[Message that the source recovered]
 ```
@@ -205,7 +221,7 @@ There is also a systemd unit at `deploy/flight-deals.service`.
 - Optional: a fine-grained PAT for this repository, with Issues and Actions read and write, for the repair hook.
 - Optional: caps in `targets` in the route configuration.
 - Review any fix pull request. There is no auto-merge.
-- Protect `main` so changes arrive only through a pull request. The exact ruleset steps are in [docs/branch-protection.md](docs/branch-protection.md). This agent could not apply them with the available token.
+- Protect `main` so changes arrive only through a pull request. The exact ruleset steps are in [docs/branch-protection.md](/docs/branch-protection.md). This agent could not apply them with the available token.
 
 ## References
 

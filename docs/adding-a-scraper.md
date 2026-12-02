@@ -1,8 +1,8 @@
 # Add a source
 
-Follow [coding-standards.md](coding-standards.md) for style. This page is only the scraper steps.
+Follow [docs/coding-standards.md](/docs/coding-standards.md) for style. This page is only the scraper steps.
 
-Kayak and Decolar are not included. The current airline scrapers are Air France KLM, Azul, GOL, Iberia, LATAM, Lufthansa, and TAP, plus Google Flights and Skyscanner.
+The current scrapers are Air France KLM, Azul, GOL, Google Flights, Iberia, LATAM, Lufthansa, Skyscanner, and TAP.
 
 ## Steps
 
@@ -28,13 +28,13 @@ from flight_deals.scrapers.base import Scraper
 from flight_deals.scrapers.page import BrowserPage
 
 
-class KayakScraper(Scraper):
-    """Kayak fare search."""
+class ExampleScraper(Scraper):
+    """One site search. Replace the names with the site you are adding."""
 
     covers_anywhere = False
     covers_flexible_dates = False
-    display_name = "Kayak"
-    source = Source.KAYAK
+    display_name = "Example"
+    source = Source.EXAMPLE
 
     def __init__(self, country: Country) -> None:
         """Store the country whose currency the cards use."""
@@ -51,4 +51,4 @@ class KayakScraper(Scraper):
         )
 ```
 
-`Source.KAYAK` in that sample is the member you add. It is not in the tree until you add it.
+`Source.EXAMPLE` in that sample is the member you add. It is not in the tree until you add it.

@@ -6,7 +6,7 @@ The monitor only needs outbound internet (HTTPS). Do not open any port besides S
 
 1. In Telegram, open [@BotFather](https://t.me/BotFather).
 2. Send `/newbot`.
-3. Pick a name (for example `Rafael flight deals`) and a username that ends in `bot`.
+3. Pick a name (for example `Flight deals`) and a username that ends in `bot`.
 4. BotFather returns a token. Put it in `TELEGRAM_BOT_TOKEN`. Do not commit that value.
 5. Open the bot you just created and send `/start` or any message.
 6. In a browser, open `https://api.telegram.org/botYOUR_TOKEN/getUpdates`.
@@ -62,15 +62,9 @@ Check Google Flights inside the container:
 docker compose run --rm monitor python -m flight_deals smoke google-flights
 ```
 
-`status: ok` and `fares` greater than zero means the page showed a price. `blocked` on the other sources, from this kind of IP, is the expected result until the site's edge lets the request through. To stop trying a source:
+`status: ok` and `fares` greater than zero means the page showed a price. `blocked` on the other sources, from this kind of IP, is the expected result until the site's edge lets the request through.
 
-```json
-"skyscanner": { "enabled": false }
-```
-
-That snippet is the shape of a scraper toggle.
-
-Routes, airports, and thresholds live in `flight_deals/configuration/`. Change them in a pull request and redeploy. To stop trying a source, set `enabled=False` on that scraper.
+Routes, pace, currency, and which sources run are Python in `flight_deals/configuration/settings.py`. Change `ORIGIN_CODES`, `DESTINATION_CODES`, or a threshold, then redeploy. To stop trying a source, set `ScraperToggle(enabled=False)` for that `Source` in `build_settings()`. There is no JSON config file. The bot itself only needs the token and the chat ids in `.env`.
 
 Logs:
 

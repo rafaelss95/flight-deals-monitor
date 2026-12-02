@@ -7,6 +7,6 @@ description: Use when a scraper is blocked, empty, or malformed. Read docs/repai
 
 Use this when a source is marked broken or a repair issue is open.
 
-Read and follow [docs/repair.md](../../../docs/repair.md).
+Read and follow [docs/repair.md](/docs/repair.md).
 
-Style rules stay in [docs/coding-standards.md](../../../docs/coding-standards.md). Do not copy those steps here.
+Style rules stay in [docs/coding-standards.md](/docs/coding-standards.md). Do not copy those steps here.

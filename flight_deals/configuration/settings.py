@@ -4,12 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from flight_deals.configuration.airports import (
-    DESTINATIONS_OF_INTEREST,
-    EXAMPLE_ORIGINS,
-    Airport,
-    resolve_airport,
-)
+from flight_deals.configuration.airports import Airport, resolve_airport
 from flight_deals.configuration.countries import Country
 from flight_deals.domain.enums import Cabin, Source
 from flight_deals.domain.types import TargetPrice
@@ -17,6 +12,57 @@ from flight_deals.errors import ConfigError
 
 _MINIMUM_ADULTS = 1
 _RATIO_EXCLUSIVE_MAX = 1.0
+
+# Airports this install watches. Any IATA code is valid. Edit the tuples and redeploy.
+ORIGIN_CODES: tuple[str, ...] = ("AJU", "BSB", "CGH", "GIG", "GRU", "SDU", "VCP")
+DESTINATION_CODES: tuple[str, ...] = (
+    "AJU",
+    "AMS",
+    "ASU",
+    "BEL",
+    "BOG",
+    "BSB",
+    "BVB",
+    "CDG",
+    "CGB",
+    "CGH",
+    "CGR",
+    "CNF",
+    "CWB",
+    "EZE",
+    "FCO",
+    "FLN",
+    "FOR",
+    "GIG",
+    "GRU",
+    "GYN",
+    "JFK",
+    "JPA",
+    "LHR",
+    "LIM",
+    "LIS",
+    "MAD",
+    "MAO",
+    "MCO",
+    "MCP",
+    "MIA",
+    "MVD",
+    "NAT",
+    "PMW",
+    "POA",
+    "PVH",
+    "RBR",
+    "REC",
+    "SCL",
+    "SDU",
+    "SLZ",
+    "SSA",
+    "THE",
+    "VCP",
+    "VIE",
+    "VIX",
+    "WAW",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,12 +190,10 @@ def build_settings() -> Settings:
 
 
 def build_routes() -> RouteConfiguration:
-    """Return the example route list. Edit the tuples to watch other airports."""
+    """Return the routes this install watches. Edit the code tuples to change them."""
     return RouteConfiguration(
-        destinations_of_interest=tuple(
-            resolve_airport(str(code)) for code in DESTINATIONS_OF_INTEREST
-        ),
-        origins=tuple(resolve_airport(code) for code in EXAMPLE_ORIGINS),
+        destinations_of_interest=tuple(resolve_airport(code) for code in DESTINATION_CODES),
+        origins=tuple(resolve_airport(code) for code in ORIGIN_CODES),
         search_anywhere=True,
         targets=(),
     )
