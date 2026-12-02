@@ -123,6 +123,7 @@ def run_smoke(arguments: list[str]) -> int:
             return scraper.search(request, page)
 
         result = pool.with_page(search)
+        sys.stdout.write(f"\n---------- {scraper.display_name} ----------\n")
         if not isinstance(result, ScrapeResult):
             failed += 1
             continue

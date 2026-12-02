@@ -137,6 +137,12 @@ uv run python -m flight_deals
 
 `smoke` does not write to the database. The long-running process is `uv run python -m flight_deals`.
 
+Without uv, Node can run the same smoke from this checkout. Python 3.13 still has to be installed. Each site is printed between separator lines.
+
+```bash
+npx --yes github:rafaelss95/flight-deals-monitor#cursor/flight-deals-monitor-db15
+```
+
 ## Checks
 
 Contributor rules are in [docs/coding-standards.md](/docs/coding-standards.md). Ruff, mypy, pytest, deptry, vulture, and `scripts/check_sorted.py` enforce them. pre-commit runs the same checks.

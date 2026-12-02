@@ -1,0 +1,8 @@
+{
+  "bin": {
+    "flight-deals-monitor": "./scripts/smoke.mjs"
+  },
+  "name": "flight-deals-monitor",
+  "private": true,
+  "version": "0.1.0"
+}
