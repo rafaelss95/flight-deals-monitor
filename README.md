@@ -162,4 +162,4 @@ There is also a systemd unit at `deploy/flight-deals.service`.
 
 ## References
 
-The shape of the Google Flights `tfs` parameter follows the public layout documented by [fast-flights](https://github.com/AWeirdDev/flights) (MIT) and [fast-flights-ts](https://github.com/decocms/fast-flights-ts) (MIT). The encoder here is local; the license notice is in `NOTICE`.
+The Google Flights `tfs` encoder in `flight_deals/scrapers/google_flights/encode.py` is local. The MIT notices for the public layout it follows are in `NOTICE`.

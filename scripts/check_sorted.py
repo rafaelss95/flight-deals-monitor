@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-_SKIP = {"coverage", "data", "dist", "node_modules", ".venv"}
+_SKIP = {".venv", "coverage", "data", "dist"}
 
 
 def main() -> int:

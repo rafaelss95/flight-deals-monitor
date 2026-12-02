@@ -1,6 +1,6 @@
 # Deploy
 
-The monitor only needs outbound internet (HTTPS). Do not open any port besides SSH. Oracle Cloud Always Free is one place that fits. Any Ubuntu VM with Docker or Node 22 works the same way.
+The monitor only needs outbound internet (HTTPS). Do not open any port besides SSH. Oracle Cloud Always Free is one place that fits. Any Ubuntu VM with Docker or Python 3.13 works the same way.
 
 ## 1. Telegram bot
 
@@ -54,7 +54,7 @@ docker compose up -d --build
 docker compose logs -f
 ```
 
-The first build downloads Node and Chromium. It can take a few minutes.
+The first build downloads Python and Chromium. It can take a few minutes.
 
 Check Google Flights inside the container:
 
