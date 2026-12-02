@@ -1,6 +1,6 @@
 # Flight deal monitor
 
-Self-hosted monitor that looks for cheap flights from Aracaju, Sao Paulo, Brasilia, and Rio. It opens the site, reads the price on the screen, and sends a Telegram message when the fare is about 30% below the average it has learned. It does not use a paid flight API and does not spend AI tokens in normal operation.
+Self-hosted monitor that looks for cheap flights between the airports you list. It opens the site, reads the price on the screen, and sends a Telegram message when the fare is about 30% below the average it has learned. It does not use a paid flight API and does not spend AI tokens in normal operation.
 
 Miles are out of scope for this version.
 
@@ -21,7 +21,7 @@ An absurd price (below 2,000 cents or above 8,000,000 cents, configurable) is di
 
 The monitor can watch any IATA airport to any other IATA airport. The codes it watches are `ORIGIN_CODES` and `DESTINATION_CODES` in `flight_deals/configuration/settings.py`. Any three-letter code is valid. There is no airport catalog. Replace either tuple and redeploy. `search_anywhere` in `build_routes()` turns anywhere search on or off.
 
-The example origins are the Aracaju, Sao Paulo, Brasilia, and Rio airports:
+The sample `ORIGIN_CODES` in settings are only a starting list. Replace them with the airports you want to watch:
 
 <!-- sort:example-origins -->
 
